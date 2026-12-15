@@ -22,6 +22,10 @@ class SahteInstagram(
     val tiklamaCalismaz: Boolean = false,
     /** Instagram'ın tek seferde seçtirdiği en fazla öğe. */
     val secimSiniri: Int = Int.MAX_VALUE,
+    /** Karelere dokunuş ancak bu kadar okuma sonra ekranda (☑ ve sayaçta) görünür. */
+    val secimGecikmesi: Int = 0,
+    /** Seçim kutularında açıklama olmasın (kareler yalnızca yerinden tanınır). */
+    val kutuAciklamasiz: Boolean = false,
 ) {
     var secimModu = false
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
@@ -69,7 +73,7 @@ class SahteInstagram(
                 if (i >= toplam || r * 3 + c >= gorunenAdet) break
                 val s = Dikdortgen(c * kare, ust, (c + 1) * kare, ust + kare)
                 val sec = secili.contains(i)
-                val kutu = if (secimModu) listOf(UiDugum(yeniNo("kutu:$i"), "android.widget.CheckBox", isaretlenebilir = true, isaretli = sec, sinir = Dikdortgen(s.sag - 80, s.ust + 10, s.sag - 10, s.ust + 80))) else emptyList()
+                val kutu = if (secimModu) listOf(UiDugum(yeniNo("kutu:$i"), "android.widget.CheckBox", aciklama = if (kutuAciklamasiz) null else "Photo by kullanici$i", isaretlenebilir = true, isaretli = sec, sinir = Dikdortgen(s.sag - 80, s.ust + 10, s.sag - 10, s.ust + 80))) else emptyList()
                 kareler += UiDugum(yeniNo("oge:$i"), "android.widget.ImageView", aciklama = "Photo by kullanici$i", tiklanabilir = true, sinir = s, cocuklar = kutu)
             }
             if (satirlar) ogeDugumleri += UiDugum(yeniNo("satir"), "android.widget.LinearLayout", sinir = Dikdortgen(0, ust, ekranGen, ust + kare), cocuklar = kareler)
@@ -105,7 +109,17 @@ class SahteInstagram(
 
     private var sonEkran: UiDugum? = null
 
+    private val bekleyenSecim = ArrayList<IntArray>() // [öğe, kalan okuma]
+    var okumaSayisi = 0
+
     fun goruntu(yasak: Dikdortgen? = null): EkranAnalizi {
+        okumaSayisi++
+        val it = bekleyenSecim.iterator()
+        while (it.hasNext()) {
+            val b = it.next()
+            b[1]--
+            if (b[1] <= 0) { it.remove(); sec(b[0]) }
+        }
         val k = ekran()
         sonEkran = k
         return EkranAnalizi(k, yasak)
@@ -125,13 +139,19 @@ class SahteInstagram(
     fun uygula(a: Adim) {
         when (a) {
             is Adim.Dokun -> dokun(a)
-            is Adim.Coklu -> a.dokunuslar.forEach { dokun(it) }
+            is Adim.Coklu -> { a.dokunuslar.forEach { dokun(it) }; a.kaydir?.let { uygula(it) } }
             is Adim.Kaydir -> ilkOge = minOf(ilkOge + 12, maxOf(0, (toplam - 15 + 2) / 3 * 3))
             is Adim.Geri -> { if (onayAcik) onayAcik = false else if (secimModu) { secimModu = false; secili.clear() } }
             else -> Unit
         }
     }
 
+    private fun sec(i: Int) {
+        if (!secimModu) return
+        if (!secili.remove(i) && secili.size < secimSiniri) secili += i
+    }
+
+    var kareDokunusu = 0 // tutan dokunuşlar (Seç vb. hariç)
     var tiklamaSayisi = 0
     var parmakSayisi = 0
 
@@ -164,9 +184,10 @@ class SahteInstagram(
             }
             rol == "tamam" -> engel = false
             rol.startsWith("oge:") || rol.startsWith("kutu:") -> {
+                kareDokunusu++
                 val i = rol.substringAfter(':').toInt()
                 if (!secimModu) { acilanGonderi = true; return }
-                if (!secili.remove(i) && secili.size < secimSiniri) secili += i
+                if (secimGecikmesi > 0) bekleyenSecim += intArrayOf(i, secimGecikmesi) else sec(i)
             }
         }
     }

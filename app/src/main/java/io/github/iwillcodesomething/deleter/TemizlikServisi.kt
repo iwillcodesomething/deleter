@@ -31,6 +31,9 @@ class TemizlikServisi : AccessibilityService() {
     companion object {
         const val INSTAGRAM = "com.instagram.android"
         private const val EN_FAZLA_DUGUM = 4000
+        private const val DOKUNUS_MS = 10L
+        private const val KAYDIRMA_MS = 220L
+        private const val TUTMA_MS = 60L
 
         @Volatile
         var ornek: TemizlikServisi? = null
@@ -58,6 +61,11 @@ class TemizlikServisi : AccessibilityService() {
     private var secimBaslangic = 0L
     private var oncekiFaz: Motor.Faz? = null
     private var sonSecimOzeti = ""
+
+    /** Ekran okuma ölçümü (tanı ve özet için). */
+    private var okumaSayisi = 0
+    private var okumaToplamMs = 0L
+    private var sonTemizleme = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -126,11 +134,18 @@ class TemizlikServisi : AccessibilityService() {
 
     // ---- Ekranı okuma ----
 
-    private fun goruntu(): UiDugum? {
-        // Her okumada önbelleği boşalt: ekranın son hâli okunsun.
-        if (Build.VERSION.SDK_INT >= 33) {
+    /**
+     * Ekranı okur. Önbellek her okumada boşaltılmaz (0.1.7'de en büyük gecikme buydu): içerik
+     * değişikliği olayları önbelleği zaten tazeler. Motor istediğinde ya da son boşaltmadan bu
+     * yana 1 sn geçtiyse boşaltılır; böylece eski hâlin okunması (0.1.3 hatası) da önlenir.
+     */
+    private fun goruntu(taze: Boolean = true): UiDugum? {
+        val bas = System.nanoTime()
+        val simdi = System.currentTimeMillis()
+        if (Build.VERSION.SDK_INT >= 33 && (taze || simdi - sonTemizleme > 1_000)) {
             try {
                 clearCache()
+                sonTemizleme = simdi
             } catch (e: Exception) {
                 // eski hâliyle devam
             }
@@ -149,6 +164,8 @@ class TemizlikServisi : AccessibilityService() {
             if (kok.packageName?.toString() != INSTAGRAM) continue
             cevir(kok, 0, liste)?.let { kokler.add(it) }
         }
+        okumaSayisi++
+        okumaToplamMs += (System.nanoTime() - bas) / 1_000_000
         if (kokler.isEmpty()) return null
         dugumler = liste
         return UiDugum(no = -1, cocuklar = kokler)
@@ -161,7 +178,9 @@ class TemizlikServisi : AccessibilityService() {
         val r = Rect()
         n.getBoundsInScreen(r)
         val cocuklar = ArrayList<UiDugum>()
-        for (i in 0 until n.childCount) {
+        // Ekran dışına itilmiş sayfalar (ör. arkadaki ana akış) eksi genişlikle gelir; içine inmeyiz.
+        val ekranDisi = derinlik > 0 && (r.right < r.left || r.bottom < r.top)
+        if (!ekranDisi) for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
             cevir(c, derinlik + 1, liste)?.let { cocuklar.add(it) }
         }
@@ -207,13 +226,16 @@ class TemizlikServisi : AccessibilityService() {
         calismaNo++
         oncekiFaz = null
         sonSecimOzeti = ""
-        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti) { adet ->
+        okumaSayisi = 0
+        okumaToplamMs = 0L
+        tazeIstendi = true
+        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
         calisiyor = true
         mesaj(if (deneme) "Deneme: en fazla ${Motor.DENEME_HEDEF} ${tur.ad} seçip bırakacağım, hiçbir şey silinmeyecek." else "${tur.ad.replaceFirstChar { it.uppercase() }} silme başladı. Durdurmak için kırmızı düğmeye bas.")
         panel.yenile()
-        ana.postDelayed(dongu, 400)
+        ana.postDelayed(dongu, 150)
     }
 
     fun durdur(neden: DurmaNedeni = DurmaNedeni.KULLANICI) {
@@ -221,10 +243,13 @@ class TemizlikServisi : AccessibilityService() {
         bitir(Adim.Dur(neden))
     }
 
+    /** Motorun son adımı ekranın baştan okunmasını istedi mi. */
+    private var tazeIstendi = true
+
     private fun adimAt() {
         val m = motor ?: return
         if (!calisiyor) return
-        val kok = goruntu()
+        val kok = goruntu(tazeIstendi)
         if (kok == null) {
             bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
             return
@@ -239,7 +264,8 @@ class TemizlikServisi : AccessibilityService() {
             bitir(adim)
             return
         }
-        val bekle = adim.sonraBekle.coerceAtLeast(if (adim is Adim.Coklu) 50 else 150)
+        tazeIstendi = adim is Adim.Bekle && adim.tazeOku
+        val bekle = adim.sonraBekle.coerceAtLeast(30)
         val metin = buildString {
             if (m.deneme) append("Deneme sürüyor…") else append("Silinen: ${m.silinen} ${m.tur.ad}, parti ${m.partiSayisi}")
             if (m.faz == Motor.Faz.SECILIYOR) append("\nSeçili: ${m.secilen}")
@@ -247,14 +273,16 @@ class TemizlikServisi : AccessibilityService() {
             if (bekle >= 5_000) append("\nInstagram'ı yormamak için ${bekle / 1000} sn bekliyorum.")
         }
         mesaj(metin)
-        if (adim is Adim.Coklu) {
-            // Kareler sırayla, her parmak dokunuşu bitince bir sonraki; geçiş bitince ekran yeniden okunur.
-            val no = calismaNo
-            cokluUygula(adim.dokunuslar, 0, no) { if (calisiyor && calismaNo == no) ana.postDelayed(dongu, bekle) }
-            return
+        val no = calismaNo
+        val devam: () -> Unit = { if (calisiyor && calismaNo == no) ana.postDelayed(dongu, bekle) }
+        when (adim) {
+            is Adim.Coklu -> cokluUygula(adim, no, devam)
+            is Adim.Kaydir -> kaydirAdimi(adim, no, devam)
+            else -> {
+                uygula(adim)
+                devam()
+            }
         }
-        uygula(adim)
-        ana.postDelayed(dongu, bekle)
     }
 
     private fun secimSuresiniIzle(m: Motor) {
@@ -268,69 +296,140 @@ class TemizlikServisi : AccessibilityService() {
         oncekiFaz = faz
     }
 
-    private fun cokluUygula(liste: List<Adim.Dokun>, i: Int, no: Int, bitince: () -> Unit) {
+    /**
+     * Ekrandaki karelere aynı anda dokunur:
+     * - tıklama modunda hepsine art arda ACTION_CLICK gönderilir, hiçbir olay beklenmez;
+     * - tıklama işe yaramayanlar (ya da parmak modunda hepsi) tek bir çok-parmaklı harekette,
+     *   aralarında birkaç ms olan dokunuşlar olarak gönderilir;
+     * - ardından istenmişse liste aynı adımda kaydırılır.
+     */
+    private fun cokluUygula(c: Adim.Coklu, no: Int, bitince: () -> Unit) {
+        val parmakla = ArrayList<Adim.Dokun>()
+        for (d in c.dokunuslar) {
+            val n = dugumler.getOrNull(d.no)
+            val tiklandi = d.tikla && n != null && n.isClickable && try {
+                n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (e: Exception) {
+                false
+            }
+            if (!tiklandi) parmakla.add(d)
+        }
+        val sonra: () -> Unit = {
+            val k = c.kaydir
+            if (k != null && calisiyor && calismaNo == no) parmakKaydir(k.sinir, no, bitince) else bitince()
+        }
+        topluDokun(parmakla, 0, no, sonra)
+    }
+
+    /** Dokunuşları en fazla [GestureDescription.getMaxStrokeCount] parmaklık hareketler hâlinde gönderir. */
+    private fun topluDokun(liste: List<Adim.Dokun>, bas: Int, no: Int, bitince: () -> Unit) {
         if (!calisiyor || calismaNo != no) return
-        if (i >= liste.size) {
-            bitince()
+        val bolge = panel.bolge()
+        val enFazla = GestureDescription.getMaxStrokeCount().coerceIn(1, 20)
+        val enUzun = GestureDescription.getMaxGestureDuration()
+        val b = GestureDescription.Builder()
+        var adet = 0
+        var t = 0L
+        var i = bas
+        while (i < liste.size && adet < enFazla) {
+            val d = liste[i]
+            i++
+            if (bolge != null && bolge.icerir(d.x, d.y)) continue
+            if (t + DOKUNUS_MS > enUzun) {
+                i--
+                break
+            }
+            val yol = Path().apply { moveTo(d.x.toFloat(), d.y.toFloat()) }
+            b.addStroke(GestureDescription.StrokeDescription(yol, t, DOKUNUS_MS))
+            adet++
+            t += maxOf(DOKUNUS_MS + 5, d.sonraBekle)
+        }
+        val sonraki: () -> Unit = { if (i < liste.size) topluDokun(liste, i, no, bitince) else bitince() }
+        if (adet == 0) {
+            sonraki()
             return
         }
-        val d = liste[i]
-        val sonraki: () -> Unit = { ana.postDelayed({ cokluUygula(liste, i + 1, no, bitince) }, d.sonraBekle) }
-        val n = dugumler.getOrNull(d.no)
-        val tiklandi = d.tikla && n != null && n.isClickable && try {
-            n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        hareketGonder(b.build(), sonraki)
+    }
+
+    /** Hareketi gönderir; bitince (ya da iptal olunca) [bitince] ana iş parçacığında çalışır. */
+    private fun hareketGonder(h: GestureDescription, bitince: () -> Unit) {
+        var bitti = false
+        val bir: () -> Unit = {
+            if (!bitti) {
+                bitti = true
+                bitince()
+            }
+        }
+        val geriBildirim = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) = bir()
+            override fun onCancelled(gestureDescription: GestureDescription?) = bir()
+        }
+        if (!dispatchGesture(h, geriBildirim, ana)) bir()
+    }
+
+    private fun kaydirAdimi(k: Adim.Kaydir, no: Int, bitince: () -> Unit) {
+        val kaydi = try {
+            dugumler.getOrNull(k.no)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
         } catch (e: Exception) {
             false
         }
-        if (tiklandi) sonraki() else dokun(d.x, d.y, sonraki)
+        if (kaydi) bitince() else parmakKaydir(k.sinir, no, bitince)
+    }
+
+    /**
+     * Liste kendisi kaydırılamıyorsa (Instagram 459 ızgarası) parmakla hızlı ve uzun bir kaydırma.
+     * Sonda parmak kısa süre bekletilir ki liste savrulmasın ve okunan kareler yerinde kalsın.
+     */
+    private fun parmakKaydir(s: Dikdortgen, no: Int, bitince: () -> Unit) {
+        if (s.gen <= 0 || s.yuk <= 0) {
+            bitince()
+            return
+        }
+        val x = s.sol + s.gen * 0.7f
+        val y1 = s.ust + s.yuk * 0.9f
+        val y2 = s.ust + s.yuk * 0.08f
+        val yol = Path().apply {
+            moveTo(x, y1)
+            lineTo(x, y2)
+        }
+        val surukle = GestureDescription.StrokeDescription(yol, 0L, KAYDIRMA_MS, true)
+        hareketGonder(GestureDescription.Builder().addStroke(surukle).build()) {
+            if (!calisiyor || calismaNo != no) return@hareketGonder
+            val bekle = try {
+                surukle.continueStroke(Path().apply { moveTo(x, y2) }, 0L, TUTMA_MS, false)
+            } catch (e: Exception) {
+                null
+            }
+            if (bekle == null) bitince() else hareketGonder(GestureDescription.Builder().addStroke(bekle).build(), bitince)
+        }
     }
 
     private fun uygula(a: Adim) {
         when (a) {
             is Adim.Dokun -> {
                 val n = dugumler.getOrNull(a.no)
-                val tiklandi = a.tikla && n != null && n.isClickable && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                val tiklandi = a.tikla && n != null && n.isClickable && try {
+                    n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (e: Exception) {
+                    false
+                }
                 if (!tiklandi) dokun(a.x, a.y)
             }
-            is Adim.Kaydir -> {
-                val kaydi = dugumler.getOrNull(a.no)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-                if (!kaydi) kaydir(a.sinir)
-            }
             is Adim.Geri -> performGlobalAction(GLOBAL_ACTION_BACK)
-            is Adim.Coklu, is Adim.Bekle, is Adim.Dur -> Unit
+            is Adim.Coklu, is Adim.Kaydir, is Adim.Bekle, is Adim.Dur -> Unit
         }
     }
 
-    /** Liste kendisi kaydırılamıyorsa (Instagram 459 ızgarası) parmakla yukarı kaydır. */
-    private fun kaydir(s: Dikdortgen) {
-        if (s.gen <= 0 || s.yuk <= 0) return
-        val x = (s.sol + s.gen * 0.7f)
-        val yol = Path().apply {
-            moveTo(x, s.ust + s.yuk * 0.85f)
-            lineTo(x, s.ust + s.yuk * 0.15f)
-        }
-        val hareket = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 350L))
-            .build()
-        dispatchGesture(hareket, null, null)
-    }
-
-    private fun dokun(x: Int, y: Int, bitince: (() -> Unit)? = null) {
+    private fun dokun(x: Int, y: Int) {
         val bolge = panel.bolge()
-        if (bolge != null && bolge.icerir(x, y)) {
-            bitince?.invoke()
-            return
-        }
+        if (bolge != null && bolge.icerir(x, y)) return
         val yol = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
-        val hareket = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 30L))
-            .build()
-        val geriBildirim = if (bitince == null) null else object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) = bitince()
-            override fun onCancelled(gestureDescription: GestureDescription?) = bitince()
-        }
-        // Yeni bir hareket öncekini iptal eder; bu yüzden zincirde her dokunuş bir öncekinin bitmesini bekler.
-        if (!dispatchGesture(hareket, geriBildirim, null)) bitince?.invoke()
+        dispatchGesture(
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(yol, 0L, 30L)).build(),
+            null,
+            null,
+        )
     }
 
     private fun bitir(d: Adim.Dur) {
@@ -343,7 +442,10 @@ class TemizlikServisi : AccessibilityService() {
             if (m != null && m.deneme) append('\n').append(m.rapor.ozet(m.tur))
             if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
             if (m != null && !m.deneme) append("\nBu oturumda ${m.silinen} ${m.tur.ad} silindi.")
+            if (okumaSayisi > 0) append("\nEkran okuma: $okumaSayisi kez, ortalama ${okumaToplamMs / okumaSayisi} ms")
         }
+        // Kareler tıklamayla seçilmiyorsa bir dahaki sefer doğrudan parmakla başla.
+        if (m != null && (m.secilen > 0 || m.silinen > 0)) kayit.tiklama = m.tiklamaModu
         var i = kayit.ilerleme()
         if (d.neden == DurmaNedeni.ENGEL) i = i.copy(sonEngel = System.currentTimeMillis())
         kayit.yaz(i.copy(sonDurum = metin))
@@ -381,7 +483,10 @@ class TemizlikServisi : AccessibilityService() {
                 .append(", Android ").append(Build.VERSION.RELEASE).append('\n')
             append("Instagram: ").append(igSurumu).append('\n')
             append("Tarih: ").append(tarih).append('\n')
-            append("Son durum: ").append(durumMetni.replace('\n', ' ')).append("\n\n")
+            append("Son durum: ").append(durumMetni.replace('\n', ' ')).append('\n')
+            append("Dokunuş: ").append(if (kayit.tiklama) "tıklama" else "parmak").append('\n')
+            if (okumaSayisi > 0) append("Ekran okuma: ").append(okumaSayisi).append(" kez, ortalama ").append(okumaToplamMs / okumaSayisi).append(" ms\n")
+            append('\n')
             append(Tani.ozet(EkranAnalizi(kok, panel.bolge())))
             append('\n')
             append(Tani.dokum(kok))

@@ -44,6 +44,13 @@ class Kayit(baglam: Context) {
             p.edit().putInt("parti", v).apply()
         }
 
+    /** Kareler erişilebilirlik tıklamasıyla seçilebiliyor mu (değilse parmak dokunuşu). */
+    var tiklama: Boolean
+        get() = p.getBoolean("tiklama", true)
+        set(v) {
+            p.edit().putBoolean("tiklama", v).apply()
+        }
+
     var sonDeneme: String
         get() = p.getString("sonDeneme", "") ?: ""
         set(v) {
@@ -57,9 +64,11 @@ class Kayit(baglam: Context) {
     fun sayaclariSifirla() {
         val h = hiz
         val pb = parti
+        val tk = tiklama
         p.edit().clear().apply()
         hiz = h
         parti = pb
+        tiklama = tk
     }
 
     companion object {

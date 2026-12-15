@@ -124,32 +124,66 @@ class MotorTest {
         }
     }
 
+    /**
+     * Telefondaki süreyi kabaca canlandırır. Varsayımlar: bir ekran okuması 100 ms, erişilebilirlik
+     * tıklaması 3 ms, parmak dokunuşları tek harekette [Adim.Dokun.sonraBekle] arayla, kaydırma
+     * hareketi 310 ms. Motorun istediği beklemeler eklenir; partiler arası dinlenme sayılmaz.
+     */
+    private fun yuzBegeniSuresi(hiz: HizAyari, tiklamaCalismaz: Boolean, gecikme: Int = 0): Pair<Long, Long> {
+        val okuma = 100L
+        val ig = SahteInstagram(toplam = 100, tiklamaCalismaz = tiklamaCalismaz, secimGecikmesi = gecikme)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hiz, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(15))
+        var secim = 0L
+        var toplamSure = 0L
+        var secimBitti = false
+        var adim = 0
+        while (ig.silinen < 100) {
+            val a = m.adim(ig.goruntu())
+            if (a is Adim.Dur) error("Durmamalıydı: ${a.ayrinti}")
+            check(adim++ < 500)
+            val sure = okuma + when (a) {
+                is Adim.Coklu -> {
+                    val dokun = if (a.dokunuslar.all { it.tikla } && !tiklamaCalismaz) 3L * a.dokunuslar.size
+                    else a.dokunuslar.sumOf { it.sonraBekle } + 15
+                    dokun + (if (a.kaydir != null) 310 else 0) + a.sonraBekle
+                }
+                is Adim.Kaydir -> 310 + a.sonraBekle
+                else -> maxOf(50L, a.sonraBekle)
+            }
+            toplamSure += sure
+            if (!secimBitti && m.faz != Motor.Faz.SECILIYOR && m.faz != Motor.Faz.BASLA && m.faz != Motor.Faz.SECIM_BEKLE) {
+                secimBitti = true
+                secim = toplamSure
+            }
+            ig.uygula(a)
+        }
+        assertEquals(100, ig.silinen)
+        return secim to toplamSure
+    }
+
     @Test
     fun `yuz begeni suresi olculur`() {
-        // Telefondaki süreyi kabaca canlandırır: her okuma 150 ms, her parmak dokunuşu 30 ms sürer,
-        // motorun istediği beklemeler eklenir. Partiler arası dinlenme ayrıca sayılır.
-        val okuma = 150L
-        val dokunus = 30L
-        for (hiz in HizAyari.HEPSI) {
-            val ig = SahteInstagram(toplam = 100)
-            val m = Motor(Tur.BEGENI, deneme = false, hiz = hiz, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(15))
-            var secim = 0L
-            var toplamSure = 0L
-            var secimBitti = false
-            while (ig.silinen < 100) {
-                val a = m.adim(ig.goruntu())
-                if (a is Adim.Dur) error("Durmamalıydı: ${a.ayrinti}")
-                val sure = okuma + when (a) {
-                    is Adim.Coklu -> a.dokunuslar.sumOf { dokunus + it.sonraBekle } + a.sonraBekle
-                    else -> maxOf(150L, a.sonraBekle)
-                }
-                toplamSure += sure
-                if (!secimBitti && m.faz == Motor.Faz.ONAYLA) { secimBitti = true; secim = toplamSure }
-                ig.uygula(a)
-            }
-            println("${hiz.baslik}: 100 beğeni ${secim / 1000.0} sn'de seçildi, ${toplamSure / 1000.0} sn'de silindi (dinlenme hariç)")
-            assertTrue(secim < 20_000, "${hiz.baslik}: seçim ${secim} ms")
-            assertTrue(toplamSure < 25_000, "${hiz.baslik}: toplam ${toplamSure} ms")
+        val (tSecim, tToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = false)
+        val (pSecim, pToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = true)
+        val (gSecim, gToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = true, gecikme = 2)
+        println("Tıklama ile: 100 beğeni ${tSecim / 1000.0} sn'de seçildi, ${tToplam / 1000.0} sn'de silindi")
+        println("Parmakla: 100 beğeni ${pSecim / 1000.0} sn'de seçildi, ${pToplam / 1000.0} sn'de silindi")
+        println("Parmakla, ekran 2 okuma geç: 100 beğeni ${gSecim / 1000.0} sn'de seçildi, ${gToplam / 1000.0} sn'de silindi")
+        assertTrue(tSecim < 6_000, "tıklama: $tSecim ms")
+        assertTrue(pSecim < 10_000, "parmak: $pSecim ms")
+        assertTrue(gSecim < 13_000, "gecikmeli: $gSecim ms")
+    }
+
+    @Test
+    fun `ekran gec guncellenince ayni kareye iki kez dokunmaz ve hepsini siler`() {
+        for (aciklamasiz in listOf(false, true)) for (boy in listOf(10, 50, 100, Int.MAX_VALUE)) {
+            val ig = SahteInstagram(toplam = 137, secimGecikmesi = 3, kutuAciklamasiz = aciklamasiz)
+            val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = boy, rastgele = Random(16))
+            val ad = "parti $boy, açıklamasız=$aciklamasiz"
+            assertEquals(DurmaNedeni.LISTE_BOS, calistir(ig, m).neden, ad)
+            assertEquals(137, ig.silinen, ad)
+            assertEquals(137, m.silinen, ad)
+            assertEquals(137, ig.kareDokunusu, "$ad: her kareye bir kez dokunulmalı")
         }
     }
 

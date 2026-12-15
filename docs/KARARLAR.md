@@ -18,3 +18,4 @@
 16. **İmza: `KEYSTORE_PAROLA` repo secret'ı.** İlk imzalı derlemede anahtar CI'da üretilir, bu parolayla AES-256 şifrelenip `imza/deleter.keystore.enc` olarak dala eklenir. Secret yokken geçici anahtarla imzalanır; kalıcıya geçişte bir kez kaldır-kur gerekir.
 17. **Repo herkese açık.** Ekrem'in GitHub Actions kotası özel repolarda dolu; açık repolarda derleme ücretsiz.
 18. **V1'de Hareketlerin ekranına gitmeyi kullanıcı yapar.** Otomatik gezinme yeni bir hata kaynağı; önce asıl silme akışı doğrulanacak (V2).
+19. **Seçim makine hızında, bekleme partiler arasında.** Seçim yalnızca telefondaki ekranı değiştirir; bu yüzden kareler toplu tıklanır ya da tek çok-parmaklı hareketle dokunulur, doğrulama yalnızca sayaçla yapılır, sabit bekleme yoktur (0.1.7'de 100 beğeni 39 sn bulundu). İşlem engeli riski silme isteklerindedir; parti arası dinlenme, günlük sınır ve engelde durma aynen kalır.

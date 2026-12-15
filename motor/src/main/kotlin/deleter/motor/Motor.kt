@@ -10,17 +10,19 @@ sealed class Adim {
     data class Dokun(val no: Int, val x: Int, val y: Int, val tikla: Boolean, override val sonraBekle: Long) : Adim()
 
     /**
-     * Ekrandaki birden çok kareye tek geçişte sırayla dokun. Her dokunuştan sonra o dokunuşun
-     * [Dokun.sonraBekle] süresi, en sonda [sonraBekle] beklenir. Geçiş sırasında ekran okunmaz.
+     * Ekrandaki birden çok kareye tek seferde dokun: erişilebilirlik tıklamaları beklemeden art arda,
+     * parmak dokunuşları tek bir çok-dokunuşlu harekette [Dokun.sonraBekle] ms arayla.
+     * [kaydir] verilmişse dokunuşlar biter bitmez liste kaydırılır. En sonda [sonraBekle] beklenir.
      */
-    data class Coklu(val dokunuslar: List<Dokun>, override val sonraBekle: Long) : Adim()
+    data class Coklu(val dokunuslar: List<Dokun>, override val sonraBekle: Long, val kaydir: Kaydir? = null) : Adim()
 
     /** Listeyi bir sayfa kaydır. Erişilebilirlik kaydırması olmazsa [sinir] içinde parmakla kaydırılır. */
     data class Kaydir(val no: Int, val sinir: Dikdortgen, override val sonraBekle: Long) : Adim()
 
     data class Geri(override val sonraBekle: Long) : Adim()
 
-    data class Bekle(override val sonraBekle: Long) : Adim()
+    /** [tazeOku]: bir sonraki okumada erişilebilirlik önbelleği boşaltılsın (ekran geç güncelleniyor olabilir). */
+    data class Bekle(override val sonraBekle: Long, val tazeOku: Boolean = false) : Adim()
 
     data class Dur(val neden: DurmaNedeni, val ayrinti: String = "") : Adim() {
         override val sonraBekle: Long get() = 0
@@ -86,6 +88,8 @@ class Motor(
     private val gunlukKalan: Int,
     /** Bir partide seçilecek en fazla öğe. [Int.MAX_VALUE]: Instagram'ın izin verdiği kadar. */
     val partiBoyutu: Int = 100,
+    /** Önceki çalışmada erişilebilirlik tıklaması işe yaramadıysa false: doğrudan parmakla başlanır. */
+    tiklamaIlk: Boolean = true,
     private val rastgele: Random = Random.Default,
     /** Bir parti silindiğinde (adet) çağrılır; kayıt için. */
     private val partiSilindi: (Int) -> Unit = {},
@@ -108,11 +112,23 @@ class Motor(
     /** Instagram daha fazla seçtirmedi mi (seçim sınırı)? */
     var secimSiniriGoruldu: Boolean = false
         private set
-    /** Son geçişte dokunulan karelerin yerleri; doğrulanınca null olur. */
+    /** İlk geçişte dokunulan karelerin yerleri; seçimin tuttuğu doğrulanınca null olur. */
     private var gecis: List<Dikdortgen>? = null
     private var gecisOncesiSayi: Int? = null
+    /** Seçimin bu partide tuttuğu görüldü mü? Görüldükten sonra her ekranda beklemeden devam edilir. */
+    private var dogrulandi = false
+    /** Bu partide dokunulan (tutması beklenen) öğe sayısı. Sayaç geriden gelebilir. */
+    private var istenen = 0
+    /** Son uzlaşmada sayacın gösterdiği sayı; değişmediyse Instagram daha fazla seçtirmiyor demektir. */
+    private var sonUzlasma = -1
+    /**
+     * Bu partide dokunulan kareler. Ekran geç güncellenirse dokunulmuş kare bir süre ☐ görünebilir;
+     * ona yeniden dokunmak seçimi geri alır. Anahtar, ekranda tekse karenin açıklaması (kaydırınca da
+     * tanınır), değilse yeri (kaydırınca silinir).
+     */
+    private val dokunulanlar = HashSet<String>()
     /** Önce erişilebilirlik tıklaması denenir; seçim olmazsa parmak dokunuşuna geçilir. */
-    var tiklamaModu: Boolean = true
+    var tiklamaModu: Boolean = tiklamaIlk
         private set
     private var bosKaydirma = 0
     private var bekleme = 0
@@ -168,13 +184,17 @@ class Motor(
         secilen = 0
         gecis = null
         gecisOncesiSayi = null
+        dogrulandi = false
+        istenen = 0
+        sonUzlasma = -1
+        dokunulanlar.clear()
         bekleme = 0
         kaydirma = 0
         bosKaydirma = 0
         if (e.secimModu(tur)) {
             rapor = rapor.copy(secimModuAcildi = true)
             faz = Faz.SECILIYOR
-            return Adim.Bekle(300)
+            return seciliyor(e)
         }
         val sec = e.secButonu
         if (sec == null) {
@@ -188,7 +208,7 @@ class Motor(
         bosSayac = 0
         rapor = rapor.copy(secButonuBulundu = true)
         faz = Faz.SECIM_BEKLE
-        return dokun(e, sec, 600)
+        return dokun(e, sec, 250)
     }
 
     private fun secimBekle(e: EkranAnalizi): Adim {
@@ -196,25 +216,37 @@ class Motor(
             rapor = rapor.copy(secimModuAcildi = true)
             faz = Faz.SECILIYOR
             bekleme = 0
-            return Adim.Bekle(300)
+            return seciliyor(e)
         }
         bekleme++
-        if (bekleme < 6) return Adim.Bekle(350)
+        if (bekleme < 12) return Adim.Bekle(150, tazeOku = bekleme >= 3)
         secDenemesi++
         if (secDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seç'e basınca seçim modu açılmadı.")
         faz = Faz.BASLA
         return Adim.Bekle(500)
     }
 
-    private fun onaylaGec(): Adim {
+    private fun aciklama(o: UiDugum): String = (o.aciklama ?: o.metin ?: "").trim()
+
+    /** Kaydırınca yer anahtarları geçersizleşir. */
+    private fun kaydirildi() {
+        dokunulanlar.removeAll { it.startsWith("b:") }
+    }
+
+    private fun onaylaGec(e: EkranAnalizi, sayac: Int?): Adim {
+        secilen = sayac ?: istenen
+        rapor = rapor.copy(dokunulan = secilen)
         faz = Faz.ONAYLA
         bekleme = 0
-        return Adim.Bekle(200)
+        return onayla(e)
     }
 
     /**
-     * Ekrandaki seçilmemiş karelere tek geçişte dokunur, sonra bir kez okuyup geçişi doğrular
-     * (☑ işaretleri ya da düğmedeki "(n)" sayısı). Hedefe ulaşana dek kaydırıp devam eder.
+     * Seçim döngüsü. İlk geçişte seçimin tuttuğu bir kez doğrulanır (☑ ya da "(n)").
+     * Sonra her okumada ekrandaki seçilmemiş karelere tek seferde dokunulur ve hemen kaydırılır;
+     * ekran tek tek beklenmez. Düğmedeki "(n)" sayacı, dokunulan sayıdan çok geride kalınca ya da
+     * hedefe varınca kısa süre beklenip uzlaşılır: kaçan dokunuşlar yeniden denenir, sayaç hiç
+     * artmıyorsa Instagram'ın seçim sınırına gelinmiş sayılır.
      */
     private fun seciliyor(e: EkranAnalizi): Adim {
         if (!e.secimModu(tur)) {
@@ -225,62 +257,116 @@ class Motor(
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
         val sayac = e.eylemSayisi(tur)
 
+        // 1) İlk geçişin doğrulanması.
         val g = gecis
         if (g != null) {
             val tutan = g.count { s -> ogeler.any { it.sinir == s && e.seciliMi(it) } }
             val once = gecisOncesiSayi
             val artis = if (sayac != null && once != null) sayac - once else 0
             val ilerleme = maxOf(tutan, artis)
-            // Instagram ekranı geç güncelleyebilir: hemen "olmadı" deme, birkaç kez yeniden oku.
             if (ilerleme < g.size && bekleme < GECIS_OKUMA) {
                 bekleme++
-                return Adim.Bekle(300)
+                return Adim.Bekle(120, tazeOku = bekleme >= 2)
             }
             gecis = null
             bekleme = 0
             if (ilerleme <= 0) {
-                when {
-                    tiklamaModu -> tiklamaModu = false // aynı karelere parmakla dokunulacak
-                    secilen > 0 -> {
-                        // Kareler seçilmiyor ama önceden seçilenler var: Instagram'ın seçim sınırı.
-                        secimSiniriGoruldu = true
-                        return onaylaGec()
-                    }
-                    else -> return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
+                if (tiklamaModu) {
+                    tiklamaModu = false // aynı karelere parmakla dokunulacak
+                    istenen = sayac ?: 0
+                    dokunulanlar.clear()
+                } else {
+                    return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
                 }
             } else {
-                secilen = if (sayac != null && once != null) sayac else secilen + ilerleme
-                rapor = rapor.copy(dokunulan = secilen)
+                dogrulandi = true
+                istenen = if (sayac != null && once != null) sayac else ilerleme
+                sonUzlasma = istenen
+                rapor = rapor.copy(dokunulan = istenen)
             }
         }
 
-        if (secilen >= partiHedef) return onaylaGec()
-        val adaylar = ogeler.filter { !e.seciliMi(it) && e.dokunmaNoktasi(it) != null }.take(partiHedef - secilen)
-        if (adaylar.isEmpty()) {
-            val l = e.liste
-            if (l != null && ogeler.isNotEmpty() && bosKaydirma < 2 && kaydirma < KAYDIRMA_SINIRI) {
-                kaydirma++
-                bosKaydirma++
-                return Adim.Kaydir(l.no, l.sinir, 600)
-            }
-            if (secilen > 0) return onaylaGec()
-            if (ogeler.isEmpty()) {
+        val bilinen = sayac ?: istenen
+        if (dogrulandi) rapor = rapor.copy(dokunulan = bilinen)
+
+        // 2) Hedefe varıldı ya da sayaç çok geride: uzlaş.
+        val uzlas = dogrulandi && (istenen >= partiHedef || (sayac != null && istenen - sayac >= GERIDE_SINIR))
+        if (uzlas) {
+            if (sayac == null || sayac >= minOf(istenen, partiHedef)) return onaylaGec(e, sayac)
+            if (bekleme < UZLASMA_OKUMA) {
                 bekleme++
-                if (bekleme < 4) return Adim.Bekle(1_000)
-                return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur)) else dur(DurmaNedeni.LISTE_BOS)
+                return Adim.Bekle(120, tazeOku = bekleme >= 2)
             }
-            return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilecek öğe bulunamadı.")
+            bekleme = 0
+            if (sayac == sonUzlasma) {
+                // Dokunulduğu hâlde sayaç hiç artmadı: Instagram daha fazla seçtirmiyor.
+                secimSiniriGoruldu = true
+                return onaylaGec(e, sayac)
+            }
+            sonUzlasma = sayac
+            istenen = sayac // kaçan dokunuşlar yeniden denenecek
         }
-        bosKaydirma = 0
-        bekleme = 0
-        gecis = adaylar.map { it.sinir }
-        gecisOncesiSayi = sayac
-        val dokunuslar = adaylar.map { o ->
-            val h = e.dokunmaHedefi(o)
-            val (x, y) = e.dokunmaNoktasi(o)!!
-            Adim.Dokun(h.no, x, y, tikla = tiklamaModu, sonraBekle = hiz.dokunusArasi(rastgele))
+
+        // 3) Ekrandaki seçilmemiş, bu partide dokunulmamış karelere tek seferde dokun.
+        val aciklamalar = ogeler.groupingBy { aciklama(it) }.eachCount()
+        fun anahtar(o: UiDugum): String {
+            val a = aciklama(o)
+            return if (a.isNotBlank() && aciklamalar[a] == 1) "a:$a" else "b:${o.sinir.anahtar()}"
         }
-        return Adim.Coklu(dokunuslar, sonraBekle = 200)
+        val adaylar = ogeler.filter { !e.seciliMi(it) && anahtar(it) !in dokunulanlar && e.dokunmaNoktasi(it) != null }
+        val l = e.liste
+        if (adaylar.isNotEmpty() && istenen < partiHedef) {
+            val al = adaylar.take(partiHedef - istenen)
+            istenen += al.size
+            al.forEach { dokunulanlar += anahtar(it) }
+            bosKaydirma = 0
+            bekleme = 0
+            val dokunuslar = al.map { o ->
+                val h = e.dokunmaHedefi(o)
+                val (x, y) = e.dokunmaNoktasi(o)!!
+                Adim.Dokun(h.no, x, y, tikla = tiklamaModu, sonraBekle = hiz.dokunusArasi(rastgele))
+            }
+            if (!dogrulandi) {
+                gecis = al.map { it.sinir }
+                gecisOncesiSayi = sayac
+                return Adim.Coklu(dokunuslar, sonraBekle = 120)
+            }
+            // Doğrulandıysa ve ekrandakilerin hepsi alındıysa beklemeden kaydır.
+            val kaydirilabilir = al.all { anahtar(it).startsWith("a:") }
+            val kaydir = if (kaydirilabilir && l != null && istenen < partiHedef && al.size == adaylar.size && kaydirma < KAYDIRMA_SINIRI) {
+                kaydirma++
+                kaydirildi()
+                Adim.Kaydir(l.no, l.sinir, 0)
+            } else null
+            return Adim.Coklu(dokunuslar, sonraBekle = if (kaydir != null) KAYDIRMA_SONRASI else 80, kaydir = kaydir)
+        }
+
+        // 4) Ekranda seçilecek kare yok. Dokunulup henüz ☑ görünmeyen kare varsa kaydırmadan önce
+        // kısa süre bekle: kaydırınca yer anahtarı silinir ve o kareye yeniden dokunulabilirdi.
+        val bekleyenKare = ogeler.any { !e.seciliMi(it) && anahtar(it) in dokunulanlar && anahtar(it).startsWith("b:") }
+        if (bekleyenKare && bekleme < UZLASMA_OKUMA) {
+            bekleme++
+            return Adim.Bekle(120, tazeOku = bekleme >= 2)
+        }
+        if (dogrulandi && sayac != null && sayac < istenen && bekleme < UZLASMA_OKUMA) {
+            bekleme++
+            return Adim.Bekle(120, tazeOku = bekleme >= 2)
+        }
+        if (dogrulandi && sayac != null && sayac < istenen) istenen = sayac
+        if (l != null && ogeler.isNotEmpty() && bosKaydirma < 2 && kaydirma < KAYDIRMA_SINIRI) {
+            kaydirma++
+            bosKaydirma++
+            bekleme = 0
+            kaydirildi()
+            return Adim.Kaydir(l.no, l.sinir, KAYDIRMA_SONRASI)
+        }
+        if (bilinen > 0 && dogrulandi) return onaylaGec(e, sayac)
+        if (ogeler.isEmpty()) {
+            bekleme++
+            if (bekleme < 6) return Adim.Bekle(500, tazeOku = true)
+            return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur)) else dur(DurmaNedeni.LISTE_BOS)
+        }
+        return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilecek öğe bulunamadı.")
     }
 
     private fun onayla(e: EkranAnalizi): Adim {
@@ -288,7 +374,7 @@ class Motor(
         val b = e.eylemButonu(tur)
         if (b == null || !e.eylemEtkin(b)) {
             bekleme++
-            if (bekleme < 6) return Adim.Bekle(350)
+            if (bekleme < 10) return Adim.Bekle(150, tazeOku = bekleme >= 2)
             if (deneme && b != null) {
                 rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = false)
                 faz = Faz.DENEME_CIKIS
@@ -310,7 +396,7 @@ class Motor(
         eylemOnceSayi = e.eylemButonlari(tur).size
         faz = Faz.ONAY_BEKLE
         bekleme = 0
-        return dokun(e, b, 700)
+        return dokun(e, b, 250)
     }
 
     private fun onayBekle(e: EkranAnalizi): Adim {
@@ -325,7 +411,7 @@ class Motor(
         if (onay != null) {
             faz = Faz.SILINIYOR
             bekleme = 0
-            return dokun(e, onay, 1_200)
+            return dokun(e, onay, 400)
         }
         bekleme++
         if (!e.secimModu(tur)) {
@@ -333,8 +419,8 @@ class Motor(
             faz = Faz.SILINIYOR
             return Adim.Bekle(500)
         }
-        if (bekleme >= 8) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresi bulunamadı.")
-        return Adim.Bekle(400)
+        if (bekleme >= 16) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresi bulunamadı.")
+        return Adim.Bekle(200, tazeOku = bekleme >= 3)
     }
 
     private fun siliniyor(e: EkranAnalizi): Adim {
@@ -351,8 +437,8 @@ class Motor(
         val bitti = !e.secimModu(tur) || b == null || e.eylemSayisi(tur) == 0 || !e.eylemEtkin(b)
         if (!bitti) {
             bekleme++
-            if (bekleme >= 20) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")
-            return Adim.Bekle(500)
+            if (bekleme >= 40) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")
+            return Adim.Bekle(250, tazeOku = bekleme >= 3)
         }
         silinen += sonSayi
         partiSayisi++
@@ -367,8 +453,14 @@ class Motor(
     companion object {
         /** Denemede en fazla bu kadar öğe seçilip bırakılır (bir kaydırmayı da dener). */
         const val DENEME_HEDEF = 20
-        /** Bir geçişten sonra seçimi doğrulamak için en fazla bu kadar yeniden okunur. */
+        /** İlk geçişten sonra seçimi doğrulamak için en fazla bu kadar yeniden okunur. */
         const val GECIS_OKUMA = 6
+        /** Sayaç dokunulandan bu kadar geride kalınca kısa süre beklenip uzlaşılır. */
+        const val GERIDE_SINIR = 30
+        /** Uzlaşmada sayacın yetişmesi için en fazla bu kadar yeniden okunur. */
+        const val UZLASMA_OKUMA = 8
+        /** Kaydırma hareketi bittikten sonra liste otursun diye beklenen süre. */
+        const val KAYDIRMA_SONRASI = 120L
         /** Bir partide en fazla bu kadar kaydırılır. */
         const val KAYDIRMA_SINIRI = 80
     }

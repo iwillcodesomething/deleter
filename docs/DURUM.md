@@ -1,6 +1,21 @@
 # Durum
 
-## 2026-12-15 — 0.1.6: hızlı seçim, ayarlanabilir parti
+## 2026-12-15 — makine hızında seçim
+- 0.1.7 denemesi: 100 beğeni 39 sn. Süre şuralara gidiyordu: her ekran okumasında düğüm önbelleği baştan boşaltılıp bütün ağaç yeniden çekiliyordu; kareler tek tek, her dokunuşun bitmesi beklenerek seçiliyordu; her geçişten sonra doğrulama ve kaydırma ayrı adımlardı; adımlar arası en az 150 ms sabit bekleme vardı.
+- Değişenler:
+  - Önbellek yalnızca motor isteyince ya da 1 sn'de bir boşaltılıyor; ekran dışındaki (eksi genişlikli) sayfaların içine inilmiyor. Okuma süresi ölçülüp özette ve tanı raporunda gösteriliyor.
+  - Tıklama modunda ekrandaki bütün karelere art arda ACTION_CLICK gönderiliyor, hiçbir olay beklenmiyor. Parmak modunda hepsi tek çok-parmaklı harekette (en fazla 20 parmak, aralarında 18–24 ms).
+  - İlk geçiş bir kez doğrulanıyor; sonraki geçişlerde dokunuş ve kaydırma tek adım, doğrulama yalnızca alt düğmedeki "(n)" sayacıyla, sayaç 30 geride kalınca ya da hedefe varınca. Hedefe varınca hemen Beğenmekten Vazgeç'e basılıyor.
+  - Sayaç iki okumada artmazsa Instagram'ın seçim sınırı sayılıyor, seçili olanlar siliniyor.
+  - Aynı kareye iki kez dokunulmuyor (ikinci dokunuş seçimi kaldırırdı): dokunulan kareler açıklamasıyla ya da yeriyle izleniyor.
+  - Kaydırma uzun ve hızlı (220 ms), sonda parmak 60 ms bekletiliyor ki liste savrulmasın.
+  - Tıklama işe yaramazsa parmağa geçiliyor ve bu bir dahaki çalıştırmada hatırlanıyor.
+- Sahte ekranda ölçüm (okuma 100 ms varsayımı; parti arası dinlenme hariç): 100 beğeni tıklama modunda ~5,6 sn'de seçiliyor, ~6,1 sn'de siliniyor; parmak modunda ~9,4 / ~9,9 sn.
+- Instagram'da daha hızlı yerli yol: 459 sürümünün dökümünde "Tümünü seç" yok; yalnızca sıralama ("En yeniden en eskiye") ve tarih filtresi ("Tüm tarihler") var. Tarih filtresi seçimi hızlandırmıyor, yalnızca listeyi daraltıyor. Uzun basıp sürükleyerek çoklu seçim doğrulanmadı.
+- 30 test geçiyor.
+- **Doğrulanmadı:** telefondaki gerçek süre, karelere ACTION_CLICK'in işleyip işlemediği, Instagram'ın art arda gelen dokunuşları kaçırıp kaçırmadığı, uzun kaydırmanın kare atlatıp atlatmadığı, seçim sınırı, onay penceresi, sunucu tarafında silmenin süresi, Yorumlar ekranı.
+
+## 2026-12-15 — 0.1.7: hızlı seçim, ayarlanabilir parti
 - 0.1.5 denemesi: seçim elle yapmaktan yavaştı, 10'luk parti zorunluydu.
 - Ekrandaki seçilmemiş kareler tek geçişte sırayla dokunulup seçiliyor; geçişten sonra bir kez okunup doğrulanıyor (☑ ya da "(n)"), sonra kaydırıp devam ediliyor. Önce erişilebilirlik tıklaması deneniyor; seçim olmazsa parmak dokunuşuna geçiliyor.
 - Parti boyu ayarı: 10 / 50 / 100 (varsayılan) / Instagram'ın izin verdiği kadar. Instagram daha fazla seçtirmezse seçili olanlar silinip sonraki partiye geçiliyor.
