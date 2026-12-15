@@ -49,9 +49,20 @@ object Tani {
         append("Ekran türü: ").append(tur?.ad ?: "bilinmiyor").append('\n')
         append("Seç düğmesi: ").append(if (e.secButonu != null) "var" else "yok").append('\n')
         for (t in Tur.values()) append("Seçim modu (").append(t.ad).append("): ").append(e.secimModu(t)).append('\n')
-        append("Liste: ").append(e.liste?.sinif?.substringAfterLast('.') ?: "yok").append('\n')
+        val l = e.liste
+        append("Liste: ")
+        if (l == null) append("yok") else {
+            val s = l.sinir
+            append(l.sinif?.substringAfterLast('.') ?: "?").append(" (").append(s.sol).append(',').append(s.ust).append(' ')
+                .append(s.gen).append('x').append(s.yuk).append(")")
+        }
+        append('\n')
         val o = e.ogeler()
         append("Öğe: ").append(o.size).append(", seçili: ").append(o.count { e.seciliMi(it) }).append('\n')
+        for (t in Tur.values()) {
+            val b = e.eylemButonu(t) ?: continue
+            append("Eylem düğmesi (").append(t.ad).append("): ").append(if (e.eylemEtkin(b)) "etkin" else "pasif").append('\n')
+        }
         append("Engel uyarısı: ").append(e.engelVar).append(", hata uyarısı: ").append(e.hataVar).append('\n')
     }
 }

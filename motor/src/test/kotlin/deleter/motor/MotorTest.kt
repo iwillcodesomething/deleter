@@ -4,6 +4,8 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class MotorTest {
@@ -162,5 +164,104 @@ class EtiketTest {
         assertTrue(dokum.contains("\"Seç\""))
         assertFalse(dokum.contains("kullanici"), dokum)
         assertTrue(Tani.ozet(ig.goruntu()).contains("Öğe: 3"))
+    }
+}
+
+/** Ekrem'in S25+'tan gönderdiği gerçek Instagram 459 ekranı (Beğeniler, seçim modu, maskelenmiş). */
+class GercekEkranTest {
+    private val ham = TaniOkuyucu.kaynak("ig459-begeniler-secim.txt")
+
+    /** Kareleri işaretleyen ve seçim olunca alt düğmeyi etkinleştiren ekran. */
+    private fun ekran(isaretli: Set<Int> = emptySet()): UiDugum =
+        TaniOkuyucu.oku(ham) { no, d ->
+            when {
+                no in isaretli && d.isaretlenebilir -> d.kopya(isaretli = true)
+                !d.etkin && isaretli.isNotEmpty() -> d.kopya(etkin = true)
+                else -> d
+            }
+        }
+
+    @Test
+    fun dokumAyniKalir() {
+        val kok = TaniOkuyucu.oku(ham)
+        // Maskeli yazılar ("‹23›") yeniden maskelenince uzunluk değişir; yalnızca yapıyı karşılaştır.
+        val maske = Regex("‹[^›]*›")
+        fun sade(m: String) = TaniOkuyucu.agacSatirlari(m).map { it.replace(maske, "‹›") }
+        assertEquals(sade(ham), sade(Tani.dokum(kok)))
+    }
+
+    @Test
+    fun izgaraBulunur() {
+        val e = EkranAnalizi(ekran())
+        val l = assertNotNull(e.liste)
+        assertEquals(Dikdortgen(0, 269, 720, 1470), l.sinir)
+        assertEquals(Tur.BEGENI, e.turTahmini())
+        val ogeler = e.ogeler()
+        assertEquals(9, ogeler.size)
+        assertTrue(ogeler.all { it.sinif == "CompoundButton" })
+        // Hiçbir dokunuş alt çubuktaki "Beğenmekten Vazgeç" düğmesine ya da üst çubuğa düşmez.
+        assertTrue(ogeler.all { e.dokunmaHedefi(it).sinir.ortaY in 269..1377 })
+    }
+
+    @Test
+    fun secimModuVeDuzmeDurumu() {
+        val e = EkranAnalizi(ekran())
+        assertTrue(e.secimModu(Tur.BEGENI))
+        val b = assertNotNull(e.eylemButonu(Tur.BEGENI))
+        assertFalse(e.eylemEtkin(b), "Seçim yokken düğme pasif")
+        val ilk = e.ogeler().first()
+        val e2 = EkranAnalizi(ekran(setOf(ilk.no)))
+        assertTrue(e2.seciliMi(e2.ogeler().first()))
+        assertTrue(e2.eylemEtkin(assertNotNull(e2.eylemButonu(Tur.BEGENI))))
+    }
+
+    @Test
+    fun ekranDisiAnaAkisYokSayilir() {
+        val e = EkranAnalizi(ekran())
+        assertTrue(e.tum.none { it.sinir.gen <= 0 })
+        assertTrue(e.tum.none { it.kimlik == "reels_tray_container" })
+    }
+
+    @Test
+    fun denemeGercekEkrandaGecer() {
+        val isaretli = LinkedHashSet<Int>()
+        var geriBasildi = false
+        val motor = Motor(Tur.BEGENI, deneme = true, hiz = HizAyari.TEMKINLI, gunlukKalan = 300, rastgele = Random(1))
+        var son: Adim? = null
+        for (i in 0 until 40) {
+            val e = EkranAnalizi(ekran(isaretli))
+            val a = motor.adim(e)
+            son = a
+            when (a) {
+                is Adim.Dur -> break
+                is Adim.Dokun -> {
+                    assertTrue(a.y < 1378, "Alt çubuğa dokunulmamalı (deneme)")
+                    val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == a.no }
+                    assertNotNull(hedef, "Denemede yalnızca karelere dokunulur")
+                    isaretli += hedef.no
+                }
+                is Adim.Geri -> geriBasildi = true
+                else -> Unit
+            }
+        }
+        val dur = assertIs<Adim.Dur>(son)
+        assertEquals(DurmaNedeni.DENEME_TAMAM, dur.neden)
+        assertEquals(3, isaretli.size)
+        assertTrue(geriBasildi)
+        assertTrue(motor.rapor.basarili, motor.rapor.ozet(Tur.BEGENI))
+    }
+
+    @Test
+    fun secimTutmazsaDenemeBasarisiz() {
+        val motor = Motor(Tur.BEGENI, deneme = true, hiz = HizAyari.TEMKINLI, gunlukKalan = 300, rastgele = Random(1))
+        var son: Adim? = null
+        for (i in 0 until 40) {
+            val a = motor.adim(EkranAnalizi(ekran()))
+            son = a
+            if (a is Adim.Dur) break
+        }
+        val dur = assertIs<Adim.Dur>(son)
+        assertFalse(motor.rapor.basarili)
+        assertTrue(dur.neden == DurmaNedeni.ARAYUZ_TANINMADI || dur.neden == DurmaNedeni.DENEME_TAMAM)
     }
 }

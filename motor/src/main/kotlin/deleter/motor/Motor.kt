@@ -9,7 +9,8 @@ sealed class Adim {
     /** Düğüme dokun. [tikla] true ise önce erişilebilirlik tıklaması denenir, olmazsa (x,y) noktasına dokunulur. */
     data class Dokun(val no: Int, val x: Int, val y: Int, val tikla: Boolean, override val sonraBekle: Long) : Adim()
 
-    data class Kaydir(val no: Int, override val sonraBekle: Long) : Adim()
+    /** Listeyi bir sayfa kaydır. Erişilebilirlik kaydırması olmazsa [sinir] içinde parmakla kaydırılır. */
+    data class Kaydir(val no: Int, val sinir: Dikdortgen, override val sonraBekle: Long) : Adim()
 
     data class Geri(override val sonraBekle: Long) : Adim()
 
@@ -39,6 +40,7 @@ data class DenemeRaporu(
     val ekrandakiOge: Int = 0,
     val dokunulan: Int = 0,
     val eylemButonuBulundu: Boolean = false,
+    val eylemEtkin: Boolean = false,
     val eylemSayisi: Int? = null,
 ) {
     fun ozet(tur: Tur): String = buildString {
@@ -46,15 +48,19 @@ data class DenemeRaporu(
         append(if (secimModuAcildi) "\n✓ Seçim modu açıldı" else "\n✗ Seçim modu açılmadı")
         append("\n• Ekranda $ekrandakiOge öğe, $dokunulan tanesi seçildi")
         if (eylemButonuBulundu) {
-            append("\n✓ Silme düğmesi bulundu")
-            if (eylemSayisi != null) append(" (\"$eylemSayisi\" yazıyor)")
-            append("\nGerçek modda bu partide $dokunulan ${tur.ad} silinirdi.")
+            if (eylemEtkin) {
+                append("\n✓ Silme düğmesi bulundu")
+                if (eylemSayisi != null) append(" (\"$eylemSayisi\" yazıyor)")
+                append("\nGerçek modda bu partide $dokunulan ${tur.ad} silinirdi.")
+            } else {
+                append("\n✗ Silme düğmesi var ama pasif kaldı (seçim tutmadı)")
+            }
         } else {
             append("\n✗ Silme düğmesi bulunamadı")
         }
     }
 
-    val basarili: Boolean get() = secimModuAcildi && dokunulan > 0 && eylemButonuBulundu
+    val basarili: Boolean get() = secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
 }
 
 /**
@@ -187,7 +193,8 @@ class Motor(
             bekleme = 0
             return Adim.Bekle(500)
         }
-        if (dokunulanlar.size == 3 && e.eylemButonu(tur) == null && ogeler.none { e.seciliMi(it) }) {
+        val eb = e.eylemButonu(tur)
+        if (dokunulanlar.size == 3 && ogeler.none { e.seciliMi(it) } && (eb == null || !e.eylemEtkin(eb))) {
             return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
         }
         val aday = ogeler.firstOrNull { !e.seciliMi(it) && it.sinir.anahtar() !in dokunulanlar }
@@ -200,7 +207,7 @@ class Motor(
             val l = e.liste
             if (l != null && kaydirma < 2 && ogeler.isNotEmpty()) {
                 kaydirma++
-                return Adim.Kaydir(l.no, 1_200)
+                return Adim.Kaydir(l.no, l.sinir, 1_200)
             }
             if (ogeler.isEmpty()) {
                 bekleme++
@@ -219,14 +226,20 @@ class Motor(
     private fun onayla(e: EkranAnalizi): Adim {
         if (!e.secimModu(tur)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onaydan önce seçim modu kapandı.")
         val b = e.eylemButonu(tur)
-        if (b == null || !e.tiklanabilirAta(b).etkin) {
+        if (b == null || !e.eylemEtkin(b)) {
             bekleme++
-            if (bekleme >= 4) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silme düğmesi bulunamadı.")
-            return Adim.Bekle(600)
+            if (bekleme < 4) return Adim.Bekle(600)
+            if (deneme && b != null) {
+                rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = false)
+                faz = Faz.DENEME_CIKIS
+                val iptal = e.iptalButonu
+                return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
+            }
+            return dur(DurmaNedeni.ARAYUZ_TANINMADI, if (b == null) "Silme düğmesi bulunamadı." else "Silme düğmesi pasif kaldı; seçim tutmadı.")
         }
         val n = Metin.sayi(b.etiket) ?: dokunulanlar.size
         if (deneme) {
-            rapor = rapor.copy(eylemButonuBulundu = true, eylemSayisi = Metin.sayi(b.etiket))
+            rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = true, eylemSayisi = Metin.sayi(b.etiket))
             faz = Faz.DENEME_CIKIS
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
@@ -274,7 +287,8 @@ class Motor(
             return if (ok != null) dokun(e, ok, 5_000L * hataSayac) else Adim.Bekle(5_000L * hataSayac)
         }
         val b = e.eylemButonu(tur)
-        val bitti = !e.secimModu(tur) || b == null || Metin.sayi(b.etiket) == 0
+        // Instagram 459: silmeden sonra seçim modu açık kalabilir; düğme yazısında sayı yok, seçim boşalınca pasifleşir.
+        val bitti = !e.secimModu(tur) || b == null || Metin.sayi(b.etiket) == 0 || !e.eylemEtkin(b)
         if (!bitti) {
             bekleme++
             if (bekleme >= 12) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")

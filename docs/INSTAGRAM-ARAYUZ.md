@@ -6,7 +6,17 @@ Durum işaretleri: **[kaynak]** yazılı kaynaktan, **[varsayım]** tahmin, **[d
 - Profil > ☰ > **Your activity / Hareketlerin** > **Interactions / Etkileşimler** > **Likes / Beğeniler** ya da **Comments / Yorumlar**. [kaynak: GuidingTech 2024, Alphr]
 - Türkçe menü adları "Hareketlerin", "Etkileşimler", "Beğeniler", "Yorumlar". [varsayım — telefonda doğrulanacak]
 
-## Beğeniler ekranı
+## Beğeniler ekranı — Instagram 459.0.0.47.68, Türkçe, Galaxy S25+ (2026-12-15 tanı raporu)
+Test verisi: `motor/src/test/resources/tani/ig459-begeniler-secim.txt` (maskeli).
+- Başlık **"Beğenmeler"**, sağ üstte **"Seç"** düğmesi. [doğrulandı]
+- Ekran Bloks ile çiziliyor. Arkada ana akış (eksi genişlikli, görünmez düğümler) ağaçta duruyor; yok sayılmalı. [doğrulandı]
+- Izgara bir RecyclerView ama **kaydırılabilir işaretli değil**; kaydırılabilir olan onu saran sayfa kaydırıcısı. 0.1.1 yanlış listeyi seçtiği için 0 öğe buldu. [doğrulandı]
+- Izgara satır başına 3 kare; her kare kimliksiz, işaretlenebilir bir **CompoundButton (☐)**. [doğrulandı]
+- Seçim modunda üstteki "Seç" yerinde kalıyor; altta **"Beğenmekten Vazgeç"** çubuğu çıkıyor (sayı yok), seçim yokken **pasif**. [doğrulandı, seçim modunun bu olduğu çıkarım]
+- Sıralama çipleri ayrı bir yatay listede: "En yeniden en eskiye", "Tüm tarihler". [doğrulandı]
+- Karelere dokununca işaretlenip işaretlenmediği, onay penceresi ve silme sonrası görünüm: **henüz görülmedi**.
+
+## Beğeniler ekranı — ilk kaynak notları
 - Beğenilen gönderiler ızgara hâlinde; üstte **Sort & filter / Sırala ve filtrele**. [kaynak]
 - Sağ üstte **Select / Seç**; seçim modunda karelere dokunarak seçilir, altta **Unlike (N) / Beğenmekten Vazgeç**. [kaynak: GuidingTech, Alphr]
 - Uzun basarak seçim de mümkün. [kaynak: Alphr, iOS üzerinden]

@@ -18,18 +18,75 @@ class EkranAnalizi(
     val kok: UiDugum,
     private val yasakBolge: Dikdortgen? = null,
 ) {
-    val tum: List<UiDugum> = kok.hepsi().filter { it.gorunur && it.no >= 0 }.toList()
+    /** Ekranda gerçekten görünen düğümler. Ekran dışındaki (ör. arkadaki ana akış, eksi genişlikli) düğümler atılır. */
+    val tum: List<UiDugum> = kok.hepsi().filter { it.gorunur && it.no >= 0 && it.sinir.gen > 0 && it.sinir.yuk > 0 }.toList()
 
     private val ebeveyn: Map<Int, UiDugum> = HashMap<Int, UiDugum>().also { m ->
         for (d in kok.hepsi()) for (c in d.cocuklar) m[c.no] = d
     }
 
-    /** Ana liste: en büyük kaydırılabilir görünüm (beğeni ızgarası ya da yorum listesi). */
-    val liste: UiDugum? = tum.filter { it.kaydirilabilir && it.sinir.alan > 0 }.maxByOrNull { it.sinir.alan }
+    private fun isaretKutusu(d: UiDugum): Boolean =
+        d.isaretlenebilir || (d.sinif?.contains("CheckBox", ignoreCase = true) == true)
+
+    private fun listeSinifi(d: UiDugum): Boolean {
+        val s = d.sinif ?: return false
+        return listOf("RecyclerView", "ListView", "GridView", "ScrollView").any { s.contains(it) }
+    }
+
+    /** Liste değil, ekranın iskeleti olduğunu gösteren yazılar (alt çubuktaki eylem düğmesi, Seç, başlık). */
+    private val iskeletEtiketleri: Set<String> =
+        Etiketler.SEC + Etiketler.BEGENI_KALDIR + Etiketler.SIL + Etiketler.BEGENI_BASLIK + Etiketler.YORUM_BASLIK
+
+    /** Kullanıcının kendi yorum yazıları yanlış alarm vermesin diye yalnızca düğme/tıklanabilir düğümlere bakılır. */
+    private fun iskeletDugumu(d: UiDugum): Boolean =
+        (d.tiklanabilir || d.sinif?.contains("Button") == true) && Etiketler.eslesir(d.etiket, iskeletEtiketleri, ekIzin = true)
+
+    private val gorunurNo: Set<Int> = tum.map { it.no }.toSet()
+
+    private fun gorunenler(d: UiDugum): Sequence<UiDugum> = d.hepsi().filter { it.no in gorunurNo }
+
+    /** İşaret kutusu sayılacak kadar büyük (öğenin kendisi olan) işaretlenebilir düğümler. */
+    private fun buyukKutular(d: UiDugum): List<UiDugum> =
+        gorunenler(d).filter { isaretKutusu(it) && it.sinir.gen >= 40 && it.sinir.yuk >= 40 }.toList()
+
+    /**
+     * Ana liste (beğeni ızgarası ya da yorum listesi).
+     * Instagram 459'da ızgara kendisi "kaydırılabilir" değil, onu saran sayfa kaydırıcısı öyle; bu yüzden
+     * en büyük kaydırılabilir görünüm yanlış seçiliyordu. Şimdi: işaret kutularını en çok içeren en küçük liste;
+     * kutu yoksa iskelet yazısı (Seç, Beğenmekten Vazgeç, başlık) içermeyen en büyük liste.
+     */
+    val liste: UiDugum? = run {
+        val adaylar = tum.filter { it.kaydirilabilir || listeSinifi(it) }
+        val temiz = adaylar.filter { a -> gorunenler(a).none { iskeletDugumu(it) } }
+        val kutulu = temiz.map { it to buyukKutular(it).size }.filter { it.second > 0 }
+        when {
+            kutulu.isNotEmpty() -> {
+                val enCok = kutulu.maxOf { it.second }
+                kutulu.filter { it.second == enCok }.minByOrNull { it.first.sinir.alan }?.first
+            }
+            temiz.isNotEmpty() -> temiz.maxByOrNull { it.sinir.alan }
+            else -> adaylar.filter { it.kaydirilabilir }.maxByOrNull { it.sinir.alan }
+        }
+    }
 
     private val listeIci: Set<Int> = liste?.hepsi()?.map { it.no }?.toSet() ?: emptySet()
 
+    private val listeAtalari: Set<Int> = buildSet {
+        var x = liste?.let { ebeveyn[it.no] }
+        while (x != null) { add(x.no); x = ebeveyn[x.no] }
+    }
+
     private fun listeDisi(d: UiDugum) = d.no !in listeIci
+
+    /**
+     * Listenin üstüne binen düğmeler/yazılar (alt çubuk, başlık çubuğu, filtre çipleri).
+     * Bunların altına düşen bir öğeye dokunmak o düğmeye basmak olur; böyle öğeler atlanır.
+     */
+    private val ortuler: List<Dikdortgen> = tum.filter { d ->
+        listeDisi(d) && d.no !in listeAtalari &&
+            (d.tiklanabilir || d.isaretlenebilir || d.etiket != null) &&
+            (liste == null || d.sinir.alan < liste.sinir.alan / 2)
+    }.map { it.sinir }
 
     /** Yazısı kümeyle eşleşen düğümler. [sadeceListeDisi]: kullanıcı içeriği (yorum metni vb.) dışarıda kalsın. */
     fun bul(kume: Set<String>, ekIzin: Boolean = false, sadeceListeDisi: Boolean = true): List<UiDugum> =
@@ -65,22 +122,36 @@ class EkranAnalizi(
         }
     }
 
-    private fun isaretKutusu(d: UiDugum): Boolean =
-        d.isaretlenebilir || (d.sinif?.contains("CheckBox", ignoreCase = true) == true)
-
-    /** Seçim modu açık mı? Seç düğmesi kaybolduysa ve yerine eylem/iptal/işaret kutuları çıktıysa evet. */
+    /**
+     * Seçim modu açık mı?
+     * Instagram 459'da seçim modunda üstteki "Seç" düğmesi yerinde kalıyor; alttaki "Beğenmekten Vazgeç"
+     * çubuğu ve karelerdeki işaret kutuları çıkıyor. Bu yüzden önce eylem düğmesine bakılır.
+     */
     fun secimModu(tur: Tur): Boolean {
         if (eylemButonu(tur) != null) return true
         if (secButonu != null) return false
-        return iptalButonu != null || (liste?.hepsi()?.any { isaretKutusu(it) } == true)
+        return iptalButonu != null || (liste?.let { buyukKutular(it).isNotEmpty() || gorunenler(it).any { d -> isaretKutusu(d) } } == true)
+    }
+
+    /** Eylem düğmesi basılabilir mi? İçindeki ya da üstündeki düğümlerden biri pasifse (seçim yokken) hayır. */
+    fun eylemEtkin(b: UiDugum): Boolean {
+        if (!tiklanabilirAta(b).etkin) return false
+        return gorunenler(b).none { !it.etkin }
     }
 
     /**
      * Listede seçilebilecek öğeler (beğenilen gönderi kareleri ya da yorum satırları).
-     * Izgarada satırlar tek düğümse içindeki kareler ayrı öğe sayılır.
+     * Listede işaret kutusu varsa (Instagram 459 ızgarası: her kare bir CompoundButton) öğeler onlardır.
+     * Yoksa satırlar tek tek, ızgara satırı ise içindeki kareler ayrı öğe sayılır.
      */
     fun ogeler(): List<UiDugum> {
         val l = liste ?: return emptyList()
+        val kutular = buyukKutular(l)
+        if (kutular.isNotEmpty()) {
+            // İç içe kutular varsa en dıştakini al.
+            val kutuNo = kutular.map { it.no }.toSet()
+            return kutular.filter { k -> atalar(k).none { it in kutuNo } }.filter { uygunOge(it, l) }
+        }
         var kap = l
         var derinlik = 0
         while (kap.cocuklar.size == 1 && kap.cocuklar[0].cocuklar.isNotEmpty() && derinlik < 4) {
@@ -88,19 +159,35 @@ class EkranAnalizi(
             derinlik++
         }
         val sonuc = ArrayList<UiDugum>()
-        for (c in kap.cocuklar) {
+        for (satir in kap.cocuklar) {
+            var c = satir
+            var d = 0
+            while (c.cocuklar.size == 1 && c.cocuklar[0].sinir.alan * 10 >= c.sinir.alan * 9 && d < 4) {
+                c = c.cocuklar[0]
+                d++
+            }
             val kareler = satirKareleri(c)
             if (kareler != null) sonuc.addAll(kareler.filter { uygunOge(it, l) }) else if (uygunOge(c, l)) sonuc.add(c)
         }
         return sonuc
     }
 
+    private fun atalar(d: UiDugum): Sequence<Int> = sequence {
+        var x = ebeveyn[d.no]
+        while (x != null) { yield(x.no); x = ebeveyn[x.no] }
+    }
+
     private fun uygunOge(c: UiDugum, l: UiDugum): Boolean {
-        if (!c.gorunur || c.sinir.yuk < 40 || c.sinir.gen < 40) return false
+        if (c.no !in gorunurNo || c.sinir.yuk < 40 || c.sinir.gen < 40) return false
         if (!l.sinir.icerir(c.sinir.ortaX, c.sinir.ortaY)) return false
+        // Boş ara boşluklar öğe değildir: içinde dokunulabilir ya da yazılı bir şey olmalı.
+        if (gorunenler(c).none { it.tiklanabilir || it.isaretlenebilir || it.etiket != null }) return false
         if (c.hepsi().any { Etiketler.eslesir(it.etiket, Etiketler.SIRALA) || Etiketler.eslesir(it.etiket, Etiketler.SEC) }) return false
         val hedef = dokunmaHedefi(c)
-        if (yasakBolge?.icerir(hedef.sinir.ortaX, hedef.sinir.ortaY) == true) return false
+        val x = hedef.sinir.ortaX
+        val y = hedef.sinir.ortaY
+        if (yasakBolge?.icerir(x, y) == true) return false
+        if (ortuler.any { it.icerir(x, y) }) return false
         return true
     }
 

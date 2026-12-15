@@ -231,11 +231,26 @@ class TemizlikServisi : AccessibilityService() {
                 if (!tiklandi) dokun(a.x, a.y)
             }
             is Adim.Kaydir -> {
-                dugumler.getOrNull(a.no)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                val kaydi = dugumler.getOrNull(a.no)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+                if (!kaydi) kaydir(a.sinir)
             }
             is Adim.Geri -> performGlobalAction(GLOBAL_ACTION_BACK)
             is Adim.Bekle, is Adim.Dur -> Unit
         }
+    }
+
+    /** Liste kendisi kaydırılamıyorsa (Instagram 459 ızgarası) parmakla yukarı kaydır. */
+    private fun kaydir(s: Dikdortgen) {
+        if (s.gen <= 0 || s.yuk <= 0) return
+        val x = (s.sol + s.gen * 0.7f)
+        val yol = Path().apply {
+            moveTo(x, s.ust + s.yuk * 0.8f)
+            lineTo(x, s.ust + s.yuk * 0.3f)
+        }
+        val hareket = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 450L))
+            .build()
+        dispatchGesture(hareket, null, null)
     }
 
     private fun dokun(x: Int, y: Int) {
