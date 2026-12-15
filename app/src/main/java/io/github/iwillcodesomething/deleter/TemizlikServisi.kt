@@ -61,7 +61,12 @@ class TemizlikServisi : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!::panel.isInitialized) return
-        ondekiUygulamayiKontrolEt()
+        // İçerik değişikliği olaylarına abone olmamızın tek nedeni, Android'in düğüm önbelleğini
+        // tazelemesi (0.1.3'te seçilen kareler eski hâliyle okunuyordu). Burada iş yapılmaz.
+        val t = event?.eventType ?: return
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || t == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            ondekiUygulamayiKontrolEt()
+        }
     }
 
     override fun onInterrupt() {
@@ -114,6 +119,14 @@ class TemizlikServisi : AccessibilityService() {
     // ---- Ekranı okuma ----
 
     private fun goruntu(): UiDugum? {
+        // Her okumada önbelleği boşalt: ekranın son hâli okunsun.
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                clearCache()
+            } catch (e: Exception) {
+                // eski hâliyle devam
+            }
+        }
         val ws = try {
             windows
         } catch (e: Exception) {
@@ -124,6 +137,7 @@ class TemizlikServisi : AccessibilityService() {
         // Alttaki pencere önce, üstteki (ör. onay penceresi) en sonda.
         for (w in ws.sortedBy { it.layer }) {
             val kok = w.root ?: continue
+            if (Build.VERSION.SDK_INT < 33) kok.refresh()
             if (kok.packageName?.toString() != INSTAGRAM) continue
             cevir(kok, 0, liste)?.let { kokler.add(it) }
         }

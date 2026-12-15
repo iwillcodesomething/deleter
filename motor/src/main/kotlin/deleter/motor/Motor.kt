@@ -105,12 +105,15 @@ class Motor(
     private var eylemHedefSinir: Dikdortgen? = null
     private var eylemOnceSayi = 0
     private var ilkKontrol = false
+    private var secimDogrulandi = false
 
     private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
 
     private fun dokun(analiz: EkranAnalizi, d: UiDugum, bekle: Long): Adim.Dokun {
+        // Instagram'ın Bloks düğmeleri erişilebilirlik tıklamasını "kabul edip" bir şey yapmayabiliyor;
+        // bu yüzden her zaman parmak dokunuşu (tikla = false).
         val h = analiz.tiklanabilirAta(d)
-        return Adim.Dokun(h.no, d.sinir.ortaX, d.sinir.ortaY, tikla = true, sonraBekle = bekle)
+        return Adim.Dokun(h.no, d.sinir.ortaX, d.sinir.ortaY, tikla = false, sonraBekle = bekle)
     }
 
     fun adim(e: EkranAnalizi): Adim {
@@ -188,16 +191,24 @@ class Motor(
         }
         val ogeler = e.ogeler()
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
+        // İlk 3 dokunuştan sonra seçimin tuttuğunu doğrula. Instagram ekranı geç güncelleyebilir:
+        // birkaç kez yeniden okumadan "seçim olmadı" deme.
+        if (dokunulanlar.size >= 3 && !secimDogrulandi) {
+            if (e.secimVar(tur)) {
+                secimDogrulandi = true
+                bekleme = 0
+            } else {
+                bekleme++
+                if (bekleme < 5) return Adim.Bekle(800)
+                return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
+            }
+        }
         if (dokunulanlar.size >= partiHedef) {
             faz = Faz.ONAYLA
             bekleme = 0
             return Adim.Bekle(500)
         }
-        val eb = e.eylemButonu(tur)
-        if (dokunulanlar.size == 3 && ogeler.none { e.seciliMi(it) } && (eb == null || !e.eylemEtkin(eb))) {
-            return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
-        }
-        val aday = ogeler.firstOrNull { !e.seciliMi(it) && it.sinir.anahtar() !in dokunulanlar }
+        val aday = ogeler.firstOrNull { !e.seciliMi(it) && it.sinir.anahtar() !in dokunulanlar && e.dokunmaNoktasi(it) != null }
         if (aday == null) {
             if (dokunulanlar.isNotEmpty()) {
                 faz = Faz.ONAYLA
@@ -219,8 +230,9 @@ class Motor(
         dokunulanlar += aday.sinir.anahtar()
         rapor = rapor.copy(dokunulan = dokunulanlar.size)
         val h = e.dokunmaHedefi(aday)
+        val (x, y) = e.dokunmaNoktasi(aday)!!
         // Öğelere erişilebilirlik tıklaması yerine gerçek dokunuş: Instagram kareleri özel dokunuş işler.
-        return Adim.Dokun(h.no, h.sinir.ortaX, h.sinir.ortaY, tikla = false, sonraBekle = hiz.dokunusArasi(rastgele))
+        return Adim.Dokun(h.no, x, y, tikla = false, sonraBekle = hiz.dokunusArasi(rastgele))
     }
 
     private fun onayla(e: EkranAnalizi): Adim {
@@ -237,9 +249,9 @@ class Motor(
             }
             return dur(DurmaNedeni.ARAYUZ_TANINMADI, if (b == null) "Silme düğmesi bulunamadı." else "Silme düğmesi pasif kaldı; seçim tutmadı.")
         }
-        val n = Metin.sayi(b.etiket) ?: dokunulanlar.size
+        val n = e.eylemSayisi(tur) ?: dokunulanlar.size
         if (deneme) {
-            rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = true, eylemSayisi = Metin.sayi(b.etiket))
+            rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = true, eylemSayisi = e.eylemSayisi(tur))
             faz = Faz.DENEME_CIKIS
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
@@ -288,7 +300,7 @@ class Motor(
         }
         val b = e.eylemButonu(tur)
         // Instagram 459: silmeden sonra seçim modu açık kalabilir; düğme yazısında sayı yok, seçim boşalınca pasifleşir.
-        val bitti = !e.secimModu(tur) || b == null || Metin.sayi(b.etiket) == 0 || !e.eylemEtkin(b)
+        val bitti = !e.secimModu(tur) || b == null || e.eylemSayisi(tur) == 0 || !e.eylemEtkin(b)
         if (!bitti) {
             bekleme++
             if (bekleme >= 12) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")

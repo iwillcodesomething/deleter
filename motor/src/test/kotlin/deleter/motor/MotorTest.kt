@@ -252,6 +252,58 @@ class GercekEkranTest {
     }
 
     @Test
+    fun ucSeciliGercekEkran() {
+        val e = EkranAnalizi(TaniOkuyucu.oku(TaniOkuyucu.kaynak("ig459-begeniler-3-secili.txt")))
+        assertTrue(e.secimModu(Tur.BEGENI))
+        assertTrue(e.secimVar(Tur.BEGENI))
+        assertNotNull(e.iptalButonu)
+        assertEquals(3, e.eylemSayisi(Tur.BEGENI))
+        assertTrue(e.eylemEtkin(assertNotNull(e.eylemButonu(Tur.BEGENI))))
+        assertEquals(9, e.ogeler().size)
+        assertEquals(3, e.ogeler().count { e.seciliMi(it) })
+    }
+
+    @Test
+    fun panelinAltindakiKareBaskaYerindenDokunulur() {
+        // Deleter paneli solda, ekranın ortasında (0.1.3'te 2 kare bu yüzden sayılmadı).
+        val panel = Dikdortgen(0, 560, 140, 960)
+        val e = EkranAnalizi(ekran(), panel)
+        val ogeler = e.ogeler()
+        assertEquals(9, ogeler.size)
+        for (o in ogeler) {
+            val (x, y) = assertNotNull(e.dokunmaNoktasi(o))
+            assertFalse(panel.icerir(x, y))
+            assertTrue(o.sinir.icerir(x, y))
+        }
+    }
+
+    @Test
+    fun ekranGecGuncellenseDeDenemeGecer() {
+        // Dokunulan kare ancak 3 okuma sonra işaretli görünür (0.1.3'teki erken "seçim olmadı" hatası).
+        val isaretli = LinkedHashSet<Int>()
+        val bekleyen = HashMap<Int, Int>()
+        val motor = Motor(Tur.BEGENI, deneme = true, hiz = HizAyari.TEMKINLI, gunlukKalan = 300, rastgele = Random(1))
+        var son: Adim? = null
+        for (i in 0 until 80) {
+            for (k in bekleyen.keys.toList()) {
+                val kalan = bekleyen.getValue(k) - 1
+                if (kalan <= 0) { bekleyen.remove(k); isaretli += k } else bekleyen[k] = kalan
+            }
+            val e = EkranAnalizi(ekran(isaretli))
+            val a = motor.adim(e)
+            son = a
+            if (a is Adim.Dur) break
+            if (a is Adim.Dokun) {
+                val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == a.no }
+                if (hedef != null) bekleyen[hedef.no] = 4
+            }
+        }
+        val dur = assertIs<Adim.Dur>(son)
+        assertEquals(DurmaNedeni.DENEME_TAMAM, dur.neden, dur.ayrinti)
+        assertTrue(motor.rapor.basarili, motor.rapor.ozet(Tur.BEGENI))
+    }
+
+    @Test
     fun secimTutmazsaDenemeBasarisiz() {
         val motor = Motor(Tur.BEGENI, deneme = true, hiz = HizAyari.TEMKINLI, gunlukKalan = 300, rastgele = Random(1))
         var son: Adim? = null

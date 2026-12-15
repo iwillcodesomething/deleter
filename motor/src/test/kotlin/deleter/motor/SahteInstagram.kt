@@ -84,7 +84,7 @@ class SahteInstagram(
         if (onayAcik) {
             val s = if (onayAyniYerde) Dikdortgen(0, 2150, ekranGen, 2300) else Dikdortgen(100, 1200, 980, 1350)
             val soru = if (ingilizce) "Unlike ${secili.size} posts?" else "${secili.size} gönderiyi beğenmekten vazgeçilsin mi?"
-            pencereler += UiDugum(yeniNo("diyalog"), "android.widget.FrameLayout", sinir = Dikdortgen(100, 900, 980, 1700), cocuklar = listOf(
+            pencereler += UiDugum(yeniNo("diyalog"), "android.widget.FrameLayout", sinir = if (onayAyniYerde) Dikdortgen(0, 900, ekranGen, 2340) else Dikdortgen(100, 900, 980, 1700), cocuklar = listOf(
                 UiDugum(yeniNo("soru"), "android.widget.TextView", metin = soru, sinir = Dikdortgen(120, 950, 960, 1100)),
                 UiDugum(yeniNo("onay"), "android.widget.Button", metin = eylemAdi, tiklanabilir = true, sinir = s),
                 UiDugum(yeniNo("onay-iptal"), "android.widget.Button", metin = if (ingilizce) "Cancel" else "İptal", tiklanabilir = true, sinir = Dikdortgen(100, 1400, 980, 1550)),

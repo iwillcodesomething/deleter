@@ -7,14 +7,18 @@ Durum işaretleri: **[kaynak]** yazılı kaynaktan, **[varsayım]** tahmin, **[d
 - Türkçe menü adları "Hareketlerin", "Etkileşimler", "Beğeniler", "Yorumlar". [varsayım — telefonda doğrulanacak]
 
 ## Beğeniler ekranı — Instagram 459.0.0.47.68, Türkçe, Galaxy S25+ (2026-12-15 tanı raporu)
-Test verisi: `motor/src/test/resources/tani/ig459-begeniler-secim.txt` (maskeli).
+Test verisi: `motor/src/test/resources/tani/ig459-begeniler-secim.txt` ve `ig459-begeniler-3-secili.txt` (maskeli).
 - Başlık **"Beğenmeler"**, sağ üstte **"Seç"** düğmesi. [doğrulandı]
 - Ekran Bloks ile çiziliyor. Arkada ana akış (eksi genişlikli, görünmez düğümler) ağaçta duruyor; yok sayılmalı. [doğrulandı]
 - Izgara bir RecyclerView ama **kaydırılabilir işaretli değil**; kaydırılabilir olan onu saran sayfa kaydırıcısı. 0.1.1 yanlış listeyi seçtiği için 0 öğe buldu. [doğrulandı]
 - Izgara satır başına 3 kare; her kare kimliksiz, işaretlenebilir bir **CompoundButton (☐)**. [doğrulandı]
-- Seçim modunda üstteki "Seç" yerinde kalıyor; altta **"Beğenmekten Vazgeç"** çubuğu çıkıyor (sayı yok), seçim yokken **pasif**. [doğrulandı, seçim modunun bu olduğu çıkarım]
+- Seç'e basmadan önce de altta **"Beğenmekten Vazgeç"** çubuğu var (sayı yok), seçim yokken **pasif**. [doğrulandı]
+- Kareye (☐) parmakla dokununca kare **☑** oluyor, iç düğmesi seçili işaretini alıyor. [doğrulandı, 0.1.3 raporu]
+- Seçim varken alt çubuk **etkin** ve sayılı: "Beğenmekten Vazgeç (3)"; üstteki "Seç" yerine **"İptal"** geliyor. [doğrulandı]
+- Ekran güncellenince erişilebilirlik ağacı hemen yenilenmeyebiliyor; uygulama her okumadan önce önbelleği temizliyor ve seçimi birkaç kez yeniden okuyarak karar veriyor. [0.1.3'teki yanlış sonucun nedeni, çıkarım]
+- Deleter paneli sol sütundaki karelerin üstüne gelebiliyor; o kareye panelin dışında kalan bir noktasından dokunuluyor. [0.1.3 raporu: 9 kareden 7'si sayıldı]
 - Sıralama çipleri ayrı bir yatay listede: "En yeniden en eskiye", "Tüm tarihler". [doğrulandı]
-- Karelere dokununca işaretlenip işaretlenmediği, onay penceresi ve silme sonrası görünüm: **henüz görülmedi**.
+- Onay penceresi ve silme sonrası görünüm: **henüz görülmedi**.
 
 ## Beğeniler ekranı — ilk kaynak notları
 - Beğenilen gönderiler ızgara hâlinde; üstte **Sort & filter / Sırala ve filtrele**. [kaynak]

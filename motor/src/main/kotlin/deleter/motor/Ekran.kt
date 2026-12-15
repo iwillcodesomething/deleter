@@ -111,6 +111,9 @@ class EkranAnalizi(
 
     fun eylemButonu(tur: Tur): UiDugum? = eylemButonlari(tur).firstOrNull()
 
+    /** Eylem düğmesindeki sayı ("Beğenmekten Vazgeç (3)" -> 3); iç içe düğümlerden hangisinde yazıyorsa. */
+    fun eylemSayisi(tur: Tur): Int? = eylemButonlari(tur).firstNotNullOfOrNull { Metin.sayi(it.etiket) }
+
     /** Ekran başlığına bakarak hangi etkinlik ekranında olduğumuzu tahmin eder. */
     fun turTahmini(): Tur? {
         val begeni = bul(Etiketler.BEGENI_BASLIK).isNotEmpty()
@@ -183,12 +186,35 @@ class EkranAnalizi(
         // Boş ara boşluklar öğe değildir: içinde dokunulabilir ya da yazılı bir şey olmalı.
         if (gorunenler(c).none { it.tiklanabilir || it.isaretlenebilir || it.etiket != null }) return false
         if (c.hepsi().any { Etiketler.eslesir(it.etiket, Etiketler.SIRALA) || Etiketler.eslesir(it.etiket, Etiketler.SEC) }) return false
-        val hedef = dokunmaHedefi(c)
-        val x = hedef.sinir.ortaX
-        val y = hedef.sinir.ortaY
-        if (yasakBolge?.icerir(x, y) == true) return false
-        if (ortuler.any { it.icerir(x, y) }) return false
-        return true
+        return dokunmaNoktasi(c) != null
+    }
+
+    private fun serbest(x: Int, y: Int, l: UiDugum?): Boolean =
+        (l == null || l.sinir.icerir(x, y)) && yasakBolge?.icerir(x, y) != true && ortuler.none { it.icerir(x, y) }
+
+    /**
+     * Öğeye dokunulacak nokta. Önce ortası; orası Deleter panelinin ya da bir çubuğun altındaysa
+     * karenin başka bir yeri denenir. Hiçbir yeri boşta değilse null (öğe atlanır).
+     */
+    fun dokunmaNoktasi(o: UiDugum): Pair<Int, Int>? {
+        val s = dokunmaHedefi(o).sinir
+        val adaylar = listOf(
+            s.ortaX to s.ortaY,
+            s.sol + s.gen * 3 / 4 to s.ortaY,
+            s.sol + s.gen / 4 to s.ortaY,
+            s.ortaX to s.ust + s.yuk / 4,
+            s.ortaX to s.ust + s.yuk * 3 / 4,
+            s.sol + s.gen * 3 / 4 to s.ust + s.yuk / 4,
+            s.sol + s.gen * 3 / 4 to s.ust + s.yuk * 3 / 4,
+        )
+        return adaylar.firstOrNull { (x, y) -> serbest(x, y, liste) }
+    }
+
+    /** Seçim yapıldığını gösteren işaret: seçili öğe, sayılı/etkin eylem düğmesi ya da İptal. */
+    fun secimVar(tur: Tur): Boolean {
+        if (ogeler().any { seciliMi(it) }) return true
+        val b = eylemButonu(tur) ?: return false
+        return eylemEtkin(b) && (eylemButonlari(tur).any { (Metin.sayi(it.etiket) ?: 0) > 0 } || iptalButonu != null)
     }
 
     /** Bir satır yan yana 2-6 benzer kareden oluşuyorsa onları döndürür. */
