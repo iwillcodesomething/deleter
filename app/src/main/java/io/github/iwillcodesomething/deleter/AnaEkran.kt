@@ -86,7 +86,7 @@ class AnaEkran : Activity() {
         for ((i, h) in HizAyari.HEPSI.withIndex()) {
             val r = RadioButton(this).apply {
                 id = 1000 + i
-                text = "${h.baslik}: ${h.partiBoyutu}'lu partiler, partiler arası ${h.partiArasiMinMs / 1000}–${h.partiArasiMaxMs / 1000} sn, günde en fazla ${h.gunlukSinir}"
+                text = "${h.baslik}: partiler arası ${h.partiArasiMinMs / 1000}–${h.partiArasiMaxMs / 1000} sn, günde en fazla ${h.gunlukSinir}"
                 isChecked = kayit.hiz == h
                 setOnClickListener {
                     kayit.hiz = h
@@ -96,6 +96,23 @@ class AnaEkran : Activity() {
             grup.addView(r)
         }
         kok.addView(grup)
+
+        kok.addView(baslik("Parti boyu"))
+        kok.addView(yazi("Bir seferde kaç öğe seçilip silinsin. Seçim hızlıdır; Instagram'ı yormamak için bekleme partiler arasındadır."))
+        val partiGrubu = RadioGroup(this)
+        for ((i, n) in HizAyari.PARTI_SECENEKLERI.withIndex()) {
+            val r = RadioButton(this).apply {
+                id = 2000 + i
+                text = if (n == Int.MAX_VALUE) HizAyari.partiAdi(n) else "$n öğe"
+                isChecked = kayit.parti == n
+                setOnClickListener {
+                    kayit.parti = n
+                    yenile()
+                }
+            }
+            partiGrubu.addView(r)
+        }
+        kok.addView(partiGrubu)
 
         kok.addView(baslik("İlerleme"))
         ilerlemeYazi = yazi("")

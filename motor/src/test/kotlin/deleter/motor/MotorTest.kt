@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class MotorTest {
-    private val hizliTest = HizAyari("test", "Test", 10, 1, 2, 1, 2, 5, 3, 10_000)
+    private val hizliTest = HizAyari("test", "Test", 1, 2, 1, 2, 5, 3, 10_000)
 
     /** Motoru sahte ekranda durana kadar çalıştırır; durma adımını döndürür. */
     private fun calistir(ig: SahteInstagram, m: Motor, enFazla: Int = 5_000, yasak: Dikdortgen? = null): Adim.Dur {
@@ -67,8 +67,90 @@ class MotorTest {
         assertEquals(0, ig.silinen)
         assertFalse(ig.secimModu, "Deneme sonunda seçim iptal edilmeli")
         assertTrue(m.rapor.basarili, m.rapor.ozet(Tur.BEGENI))
-        assertEquals(3, m.rapor.dokunulan)
-        assertEquals(3, m.rapor.eylemSayisi)
+        // Denemede bir ekran ve bir kaydırma: 20 öğe seçilip bırakılır.
+        assertEquals(Motor.DENEME_HEDEF, m.rapor.dokunulan)
+        assertEquals(Motor.DENEME_HEDEF, m.rapor.eylemSayisi)
+    }
+
+    @Test
+    fun `ekrandaki kareler tek geciste secilir`() {
+        val ig = SahteInstagram(toplam = 40)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(11))
+        var coklu = 0
+        var tekKare = 0
+        var okuma = 0
+        while (ig.silinen == 0) {
+            val a = m.adim(ig.goruntu())
+            okuma++
+            if (a is Adim.Dur) error("Durmamalıydı: ${a.ayrinti}")
+            if (a is Adim.Coklu) coklu++
+            if (a is Adim.Dokun && m.faz == Motor.Faz.SECILIYOR) tekKare++
+            ig.uygula(a)
+            check(okuma < 200)
+        }
+        assertEquals(40, ig.silinen)
+        assertEquals(0, tekKare, "Kareler tek tek değil, geçiş geçiş seçilmeli")
+        assertTrue(coklu <= 4, "40 öğe için en fazla 4 geçiş beklenir, $coklu oldu")
+    }
+
+    @Test
+    fun `tiklama ise yaramazsa parmak dokunusuna gecer`() {
+        val ig = SahteInstagram(toplam = 30, tiklamaCalismaz = true)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, rastgele = Random(12))
+        assertEquals(DurmaNedeni.LISTE_BOS, calistir(ig, m).neden)
+        assertEquals(30, ig.silinen)
+        assertFalse(m.tiklamaModu)
+        assertTrue(ig.parmakSayisi >= 30)
+    }
+
+    @Test
+    fun `instagram secim sinirina gelince o kadarini siler ve devam eder`() {
+        val ig = SahteInstagram(toplam = 250, secimSiniri = 100)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = Int.MAX_VALUE, rastgele = Random(13))
+        assertEquals(DurmaNedeni.LISTE_BOS, calistir(ig, m).neden)
+        assertEquals(250, ig.silinen)
+        assertEquals(3, m.partiSayisi)
+        assertTrue(m.secimSiniriGoruldu)
+    }
+
+    @Test
+    fun `parti boyu ayara uyar`() {
+        for ((boy, parti) in listOf(10 to 5, 50 to 1)) {
+            val ig = SahteInstagram(toplam = 47)
+            val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = boy, rastgele = Random(14))
+            assertEquals(DurmaNedeni.LISTE_BOS, calistir(ig, m).neden)
+            assertEquals(47, ig.silinen)
+            assertEquals(parti, m.partiSayisi, "parti boyu $boy")
+        }
+    }
+
+    @Test
+    fun `yuz begeni suresi olculur`() {
+        // Telefondaki süreyi kabaca canlandırır: her okuma 150 ms, her parmak dokunuşu 30 ms sürer,
+        // motorun istediği beklemeler eklenir. Partiler arası dinlenme ayrıca sayılır.
+        val okuma = 150L
+        val dokunus = 30L
+        for (hiz in HizAyari.HEPSI) {
+            val ig = SahteInstagram(toplam = 100)
+            val m = Motor(Tur.BEGENI, deneme = false, hiz = hiz, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(15))
+            var secim = 0L
+            var toplamSure = 0L
+            var secimBitti = false
+            while (ig.silinen < 100) {
+                val a = m.adim(ig.goruntu())
+                if (a is Adim.Dur) error("Durmamalıydı: ${a.ayrinti}")
+                val sure = okuma + when (a) {
+                    is Adim.Coklu -> a.dokunuslar.sumOf { dokunus + it.sonraBekle } + a.sonraBekle
+                    else -> maxOf(150L, a.sonraBekle)
+                }
+                toplamSure += sure
+                if (!secimBitti && m.faz == Motor.Faz.ONAYLA) { secimBitti = true; secim = toplamSure }
+                ig.uygula(a)
+            }
+            println("${hiz.baslik}: 100 beğeni ${secim / 1000.0} sn'de seçildi, ${toplamSure / 1000.0} sn'de silindi (dinlenme hariç)")
+            assertTrue(secim < 20_000, "${hiz.baslik}: seçim ${secim} ms")
+            assertTrue(toplamSure < 25_000, "${hiz.baslik}: toplam ${toplamSure} ms")
+        }
     }
 
     @Test
@@ -82,7 +164,7 @@ class MotorTest {
     @Test
     fun `islem engeli gorunce durur ve engeli saymaz`() {
         val ig = SahteInstagram(toplam = 100, engelSonrasi = 30)
-        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, rastgele = Random(7))
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(7))
         assertEquals(DurmaNedeni.ENGEL, calistir(ig, m).neden)
         assertEquals(30, ig.silinen)
         assertEquals(30, m.silinen)
@@ -234,9 +316,9 @@ class GercekEkranTest {
             son = a
             when (a) {
                 is Adim.Dur -> break
-                is Adim.Dokun -> {
-                    assertTrue(a.y < 1378, "Alt çubuğa dokunulmamalı (deneme)")
-                    val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == a.no }
+                is Adim.Coklu -> for (d in a.dokunuslar) {
+                    assertTrue(d.y < 1378, "Alt çubuğa dokunulmamalı (deneme)")
+                    val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == d.no }
                     assertNotNull(hedef, "Denemede yalnızca karelere dokunulur")
                     isaretli += hedef.no
                 }
@@ -246,7 +328,8 @@ class GercekEkranTest {
         }
         val dur = assertIs<Adim.Dur>(son)
         assertEquals(DurmaNedeni.DENEME_TAMAM, dur.neden)
-        assertEquals(3, isaretli.size)
+        // Gerçek ekran kaydırılamıyor: görünen 9 karenin hepsi tek geçişte seçilir.
+        assertEquals(9, isaretli.size)
         assertTrue(geriBasildi)
         assertTrue(motor.rapor.basarili, motor.rapor.ozet(Tur.BEGENI))
     }
@@ -293,8 +376,8 @@ class GercekEkranTest {
             val a = motor.adim(e)
             son = a
             if (a is Adim.Dur) break
-            if (a is Adim.Dokun) {
-                val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == a.no }
+            if (a is Adim.Coklu) for (d in a.dokunuslar) {
+                val hedef = e.ogeler().firstOrNull { e.dokunmaHedefi(it).no == d.no }
                 if (hedef != null) bekleyen[hedef.no] = 4
             }
         }

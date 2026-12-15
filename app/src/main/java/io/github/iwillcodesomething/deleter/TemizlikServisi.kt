@@ -51,6 +51,14 @@ class TemizlikServisi : AccessibilityService() {
 
     private val dongu = Runnable { adimAt() }
 
+    /** Her başlatmada artar; eski bir dokunuş zinciri yeni çalışmaya karışmasın. */
+    private var calismaNo = 0
+
+    /** Seçim süresini ölçmek için (panelde gösterilir). */
+    private var secimBaslangic = 0L
+    private var oncekiFaz: Motor.Faz? = null
+    private var sonSecimOzeti = ""
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         kayit = Kayit(this)
@@ -196,11 +204,14 @@ class TemizlikServisi : AccessibilityService() {
         }
         val hiz = kayit.hiz
         val kalan = ilerleme.gunlukKalan(hiz, Kayit.bugun())
-        motor = Motor(tur, deneme, hiz, kalan) { adet ->
+        calismaNo++
+        oncekiFaz = null
+        sonSecimOzeti = ""
+        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
         calisiyor = true
-        mesaj(if (deneme) "Deneme: birkaç ${tur.ad} seçip bırakacağım, hiçbir şey silinmeyecek." else "${tur.ad.replaceFirstChar { it.uppercase() }} silme başladı. Durdurmak için kırmızı düğmeye bas.")
+        mesaj(if (deneme) "Deneme: en fazla ${Motor.DENEME_HEDEF} ${tur.ad} seçip bırakacağım, hiçbir şey silinmeyecek." else "${tur.ad.replaceFirstChar { it.uppercase() }} silme başladı. Durdurmak için kırmızı düğmeye bas.")
         panel.yenile()
         ana.postDelayed(dongu, 400)
     }
@@ -223,18 +234,55 @@ class TemizlikServisi : AccessibilityService() {
         } catch (t: Throwable) {
             Adim.Dur(DurmaNedeni.ARAYUZ_TANINMADI, t.javaClass.simpleName + ": " + (t.message ?: ""))
         }
+        secimSuresiniIzle(m)
         if (adim is Adim.Dur) {
             bitir(adim)
             return
         }
-        uygula(adim)
-        val bekle = adim.sonraBekle.coerceAtLeast(150)
+        val bekle = adim.sonraBekle.coerceAtLeast(if (adim is Adim.Coklu) 50 else 150)
         val metin = buildString {
             if (m.deneme) append("Deneme sürüyor…") else append("Silinen: ${m.silinen} ${m.tur.ad}, parti ${m.partiSayisi}")
+            if (m.faz == Motor.Faz.SECILIYOR) append("\nSeçili: ${m.secilen}")
+            if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
             if (bekle >= 5_000) append("\nInstagram'ı yormamak için ${bekle / 1000} sn bekliyorum.")
         }
         mesaj(metin)
+        if (adim is Adim.Coklu) {
+            // Kareler sırayla, her parmak dokunuşu bitince bir sonraki; geçiş bitince ekran yeniden okunur.
+            val no = calismaNo
+            cokluUygula(adim.dokunuslar, 0, no) { if (calisiyor && calismaNo == no) ana.postDelayed(dongu, bekle) }
+            return
+        }
+        uygula(adim)
         ana.postDelayed(dongu, bekle)
+    }
+
+    private fun secimSuresiniIzle(m: Motor) {
+        val faz = m.faz
+        val simdi = System.currentTimeMillis()
+        if (faz == Motor.Faz.SECILIYOR && oncekiFaz != Motor.Faz.SECILIYOR) secimBaslangic = simdi
+        if (oncekiFaz == Motor.Faz.SECILIYOR && faz != Motor.Faz.SECILIYOR && m.secilen > 0) {
+            val sn = (simdi - secimBaslangic) / 100 / 10.0
+            sonSecimOzeti = "Son parti: ${m.secilen} öğe $sn sn'de seçildi" + if (m.secimSiniriGoruldu) " (Instagram'ın seçim sınırı)" else ""
+        }
+        oncekiFaz = faz
+    }
+
+    private fun cokluUygula(liste: List<Adim.Dokun>, i: Int, no: Int, bitince: () -> Unit) {
+        if (!calisiyor || calismaNo != no) return
+        if (i >= liste.size) {
+            bitince()
+            return
+        }
+        val d = liste[i]
+        val sonraki: () -> Unit = { ana.postDelayed({ cokluUygula(liste, i + 1, no, bitince) }, d.sonraBekle) }
+        val n = dugumler.getOrNull(d.no)
+        val tiklandi = d.tikla && n != null && n.isClickable && try {
+            n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        } catch (e: Exception) {
+            false
+        }
+        if (tiklandi) sonraki() else dokun(d.x, d.y, sonraki)
     }
 
     private fun uygula(a: Adim) {
@@ -249,7 +297,7 @@ class TemizlikServisi : AccessibilityService() {
                 if (!kaydi) kaydir(a.sinir)
             }
             is Adim.Geri -> performGlobalAction(GLOBAL_ACTION_BACK)
-            is Adim.Bekle, is Adim.Dur -> Unit
+            is Adim.Coklu, is Adim.Bekle, is Adim.Dur -> Unit
         }
     }
 
@@ -258,23 +306,31 @@ class TemizlikServisi : AccessibilityService() {
         if (s.gen <= 0 || s.yuk <= 0) return
         val x = (s.sol + s.gen * 0.7f)
         val yol = Path().apply {
-            moveTo(x, s.ust + s.yuk * 0.8f)
-            lineTo(x, s.ust + s.yuk * 0.3f)
+            moveTo(x, s.ust + s.yuk * 0.85f)
+            lineTo(x, s.ust + s.yuk * 0.15f)
         }
         val hareket = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 450L))
+            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 350L))
             .build()
         dispatchGesture(hareket, null, null)
     }
 
-    private fun dokun(x: Int, y: Int) {
+    private fun dokun(x: Int, y: Int, bitince: (() -> Unit)? = null) {
         val bolge = panel.bolge()
-        if (bolge != null && bolge.icerir(x, y)) return
+        if (bolge != null && bolge.icerir(x, y)) {
+            bitince?.invoke()
+            return
+        }
         val yol = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
         val hareket = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 60L))
+            .addStroke(GestureDescription.StrokeDescription(yol, 0L, 30L))
             .build()
-        dispatchGesture(hareket, null, null)
+        val geriBildirim = if (bitince == null) null else object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) = bitince()
+            override fun onCancelled(gestureDescription: GestureDescription?) = bitince()
+        }
+        // Yeni bir hareket öncekini iptal eder; bu yüzden zincirde her dokunuş bir öncekinin bitmesini bekler.
+        if (!dispatchGesture(hareket, geriBildirim, null)) bitince?.invoke()
     }
 
     private fun bitir(d: Adim.Dur) {
@@ -285,6 +341,7 @@ class TemizlikServisi : AccessibilityService() {
             append(d.neden.mesaj)
             if (d.ayrinti.isNotBlank() && d.neden != DurmaNedeni.DENEME_TAMAM) append('\n').append(d.ayrinti)
             if (m != null && m.deneme) append('\n').append(m.rapor.ozet(m.tur))
+            if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
             if (m != null && !m.deneme) append("\nBu oturumda ${m.silinen} ${m.tur.ad} silindi.")
         }
         var i = kayit.ilerleme()

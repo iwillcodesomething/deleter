@@ -9,8 +9,6 @@ import kotlin.random.Random
 data class HizAyari(
     val ad: String,
     val baslik: String,
-    /** Bir partide seçilecek en fazla öğe. */
-    val partiBoyutu: Int,
     val dokunusMinMs: Long,
     val dokunusMaxMs: Long,
     val partiArasiMinMs: Long,
@@ -25,9 +23,17 @@ data class HizAyari(
     fun partiArasi(r: Random): Long = r.nextLong(partiArasiMinMs, partiArasiMaxMs + 1)
 
     companion object {
-        val TEMKINLI = HizAyari("temkinli", "Temkinli", 10, 400, 900, 15_000, 25_000, 8, 180_000, 300)
-        val NORMAL = HizAyari("normal", "Normal", 15, 300, 700, 8_000, 15_000, 10, 120_000, 600)
-        val HIZLI = HizAyari("hizli", "Hızlı (riskli)", 25, 200, 450, 4_000, 8_000, 12, 90_000, 1500)
+        /** Parti boyu seçenekleri; [Int.MAX_VALUE] = Instagram'ın izin verdiği kadar. */
+        val PARTI_SECENEKLERI = listOf(10, 50, 100, Int.MAX_VALUE)
+        const val VARSAYILAN_PARTI = 100
+
+        fun partiAdi(n: Int): String = if (n == Int.MAX_VALUE) "Instagram'ın izin verdiği kadar" else "$n"
+
+        // Seçim dokunuşları yalnızca telefondaki ekranı değiştirir, Instagram'a istek gitmez;
+        // bu yüzden hızlıdır. Bekleme, gerçek silmenin olduğu partiler arasındadır.
+        val TEMKINLI = HizAyari("temkinli", "Temkinli", 30, 60, 15_000, 25_000, 8, 180_000, 300)
+        val NORMAL = HizAyari("normal", "Normal", 25, 50, 8_000, 15_000, 10, 120_000, 600)
+        val HIZLI = HizAyari("hizli", "Hızlı (riskli)", 20, 40, 4_000, 8_000, 12, 90_000, 1500)
 
         val HEPSI = listOf(TEMKINLI, NORMAL, HIZLI)
 

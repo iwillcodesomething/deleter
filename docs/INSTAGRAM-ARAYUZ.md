@@ -24,7 +24,7 @@ Test verisi: `motor/src/test/resources/tani/ig459-begeniler-secim.txt` ve `ig459
 - Beğenilen gönderiler ızgara hâlinde; üstte **Sort & filter / Sırala ve filtrele**. [kaynak]
 - Sağ üstte **Select / Seç**; seçim modunda karelere dokunarak seçilir, altta **Unlike (N) / Beğenmekten Vazgeç**. [kaynak: GuidingTech, Alphr]
 - Uzun basarak seçim de mümkün. [kaynak: Alphr, iOS üzerinden]
-- Bir seferde seçilebilecek en fazla öğe: **bilinmiyor**. Motor 10–25'lik partiler kullanır.
+- Bir seferde seçilebilecek en fazla öğe: **bilinmiyor**. Parti boyu ayardan seçilir (10 / 50 / 100 / Instagram'ın izin verdiği kadar). Kareler seçilmez olunca motor bunu sınır sayar, seçili olanları siler ve sonraki partiye geçer.
 - Onay penceresi var mı, düğme yazısı ne: **bilinmiyor**. Motor iki durumu da işler.
 
 ## Yorumlar ekranı

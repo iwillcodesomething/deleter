@@ -18,6 +18,10 @@ class SahteInstagram(
     val engelSonrasi: Int = Int.MAX_VALUE,
     /** Seç'e basmak seçim modunu açmasın (bozuk arayüz). */
     val secCalismaz: Boolean = false,
+    /** Erişilebilirlik tıklaması "kabul edilip" hiçbir şey yapmasın (Bloks'ta görülebiliyor). */
+    val tiklamaCalismaz: Boolean = false,
+    /** Instagram'ın tek seferde seçtirdiği en fazla öğe. */
+    val secimSiniri: Int = Int.MAX_VALUE,
 ) {
     var secimModu = false
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
@@ -120,13 +124,24 @@ class SahteInstagram(
     /** Motorun adımını uygular. */
     fun uygula(a: Adim) {
         when (a) {
-            is Adim.Dokun -> {
-                val rol = if (a.tikla) dugumler[a.no] else rolAt(a.x, a.y)
-                bas(rol)
-            }
-            is Adim.Kaydir -> if (ilkOge + 15 < toplam) ilkOge += 3
+            is Adim.Dokun -> dokun(a)
+            is Adim.Coklu -> a.dokunuslar.forEach { dokun(it) }
+            is Adim.Kaydir -> ilkOge = minOf(ilkOge + 12, maxOf(0, (toplam - 15 + 2) / 3 * 3))
             is Adim.Geri -> { if (onayAcik) onayAcik = false else if (secimModu) { secimModu = false; secili.clear() } }
             else -> Unit
+        }
+    }
+
+    var tiklamaSayisi = 0
+    var parmakSayisi = 0
+
+    private fun dokun(a: Adim.Dokun) {
+        if (a.tikla) {
+            tiklamaSayisi++
+            if (!tiklamaCalismaz) bas(dugumler[a.no])
+        } else {
+            parmakSayisi++
+            bas(rolAt(a.x, a.y))
         }
     }
 
@@ -151,7 +166,7 @@ class SahteInstagram(
             rol.startsWith("oge:") || rol.startsWith("kutu:") -> {
                 val i = rol.substringAfter(':').toInt()
                 if (!secimModu) { acilanGonderi = true; return }
-                if (!secili.remove(i)) secili += i
+                if (!secili.remove(i) && secili.size < secimSiniri) secili += i
             }
         }
     }

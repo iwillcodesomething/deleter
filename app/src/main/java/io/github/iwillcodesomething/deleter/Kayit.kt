@@ -37,6 +37,13 @@ class Kayit(baglam: Context) {
             p.edit().putString("hiz", v.ad).apply()
         }
 
+    /** Bir partide seçilecek öğe; [Int.MAX_VALUE] = Instagram'ın izin verdiği kadar. */
+    var parti: Int
+        get() = p.getInt("parti", HizAyari.VARSAYILAN_PARTI)
+        set(v) {
+            p.edit().putInt("parti", v).apply()
+        }
+
     var sonDeneme: String
         get() = p.getString("sonDeneme", "") ?: ""
         set(v) {
@@ -49,8 +56,10 @@ class Kayit(baglam: Context) {
 
     fun sayaclariSifirla() {
         val h = hiz
+        val pb = parti
         p.edit().clear().apply()
         hiz = h
+        parti = pb
     }
 
     companion object {

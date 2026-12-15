@@ -1,5 +1,13 @@
 # Durum
 
+## 2026-12-15 — 0.1.6: hızlı seçim, ayarlanabilir parti
+- 0.1.5 denemesi: seçim elle yapmaktan yavaştı, 10'luk parti zorunluydu.
+- Ekrandaki seçilmemiş kareler tek geçişte sırayla dokunulup seçiliyor; geçişten sonra bir kez okunup doğrulanıyor (☑ ya da "(n)"), sonra kaydırıp devam ediliyor. Önce erişilebilirlik tıklaması deneniyor; seçim olmazsa parmak dokunuşuna geçiliyor.
+- Parti boyu ayarı: 10 / 50 / 100 (varsayılan) / Instagram'ın izin verdiği kadar. Instagram daha fazla seçtirmezse seçili olanlar silinip sonraki partiye geçiliyor.
+- Sahte ekranda ölçüm (okuma 150 ms, dokunuş 30 ms varsayımıyla): 100 beğeni Temkinli ~18 sn'de seçiliyor, ~21 sn'de siliniyor; parti arası dinlenme ayrı. Telefonda süre farklı olabilir; panel her partinin seçim süresini gösteriyor.
+- 29 test geçiyor.
+- **Doğrulanmadı:** erişilebilirlik tıklamasının Instagram karelerinde çalışıp çalışmadığı, hızlı dokunuşları Instagram'ın kaçırıp kaçırmadığı, kaydırma, Instagram'ın seçim sınırı, onay penceresi, Yorumlar ekranı.
+
 ## 2026-12-15 — 0.1.4: seçim doğru okunuyor
 - 0.1.3 raporları: seçim aslında çalışmıştı (3 kare ☑, "Beğenmekten Vazgeç (3)" etkin, üstte İptal) ama uygulama eski ekranı okuyup "seçim olmadı" dedi. Hiçbir şey silinmedi.
 - Düzeltmeler: her okumada erişilebilirlik önbelleği temizleniyor, içerik değişimi olayları dinleniyor; seçim kararı birkaç okuma bekleyip ☑, düğmedeki "(n)" sayısı, düğmenin etkinliği ve İptal'e bakarak veriliyor; tüm dokunuşlar parmak hareketiyle; panelin altında kalan kareye panelin dışındaki bir noktasından dokunuluyor.
