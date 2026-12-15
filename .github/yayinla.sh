@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Derlenen APK'yı GitHub Releases'a koyar. Sabit indirme bağlantısı:
+# https://github.com/<sahip>/<repo>/releases/latest/download/deleter.apk
+set -euo pipefail
+
+APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+case "$APK" in
+  *unsigned*) echo "İmzasız APK yayınlanmaz."; exit 1 ;;
+esac
+cp "$APK" "$RUNNER_TEMP/deleter.apk"
+
+ETIKET="apk-${GITHUB_RUN_NUMBER}"
+SURUM="0.1.${GITHUB_RUN_NUMBER}"
+NOT="Deleter ${SURUM} · dal: ${GITHUB_REF_NAME} · işlem: ${GITHUB_SHA:0:7}"
+if [ "${IMZA_TURU:-}" = "gecici" ]; then
+  NOT="${NOT}
+
+Geçici imza: KEYSTORE_PAROLA secret'ı eklenmemiş. Kalıcı imzalı sürüme geçerken bu uygulamayı bir kez kaldırıp yeniden kurman gerekir."
+fi
+
+gh release create "$ETIKET" "$RUNNER_TEMP/deleter.apk" \
+  --target "$GITHUB_SHA" \
+  --title "Deleter ${SURUM}" \
+  --notes "$NOT" \
+  --latest

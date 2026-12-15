@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="uygulama_adi">Deleter</string>
+    <string name="servis_adi">Deleter temizleyici</string>
+    <string name="servis_aciklama">Deleter, Instagram\'ın kendi \"Hareketlerin\" ekranında senin yerine seçip silmek için ekranı okur ve dokunur. Yalnızca sen Dene ya da Sil\'e bastığında çalışır. Şifre istemez, internete bağlanmaz, okuduğunu hiçbir yere göndermez.</string>
+</resources>

@@ -1,0 +1,59 @@
+package io.github.iwillcodesomething.deleter
+
+import android.content.Context
+import deleter.motor.HizAyari
+import deleter.motor.Ilerleme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Telefonda kalan küçük kayıt: sayaçlar, hız ayarı, son durum. Hiçbir yere gönderilmez. */
+class Kayit(baglam: Context) {
+    private val p = baglam.applicationContext.getSharedPreferences("deleter", Context.MODE_PRIVATE)
+
+    fun ilerleme(): Ilerleme = Ilerleme(
+        begeniToplam = p.getInt("begeni", 0),
+        yorumToplam = p.getInt("yorum", 0),
+        gun = p.getString("gun", "") ?: "",
+        gunSayi = p.getInt("gunSayi", 0),
+        sonEngel = p.getLong("sonEngel", 0L),
+        sonDurum = p.getString("sonDurum", "") ?: "",
+    )
+
+    fun yaz(i: Ilerleme) {
+        p.edit()
+            .putInt("begeni", i.begeniToplam)
+            .putInt("yorum", i.yorumToplam)
+            .putString("gun", i.gun)
+            .putInt("gunSayi", i.gunSayi)
+            .putLong("sonEngel", i.sonEngel)
+            .putString("sonDurum", i.sonDurum)
+            .apply()
+    }
+
+    var hiz: HizAyari
+        get() = HizAyari.adla(p.getString("hiz", null))
+        set(v) {
+            p.edit().putString("hiz", v.ad).apply()
+        }
+
+    var sonDeneme: String
+        get() = p.getString("sonDeneme", "") ?: ""
+        set(v) {
+            p.edit().putString("sonDeneme", v).apply()
+        }
+
+    fun engeliTemizle() {
+        yaz(ilerleme().copy(sonEngel = 0L))
+    }
+
+    fun sayaclariSifirla() {
+        val h = hiz
+        p.edit().clear().apply()
+        hiz = h
+    }
+
+    companion object {
+        fun bugun(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    }
+}
