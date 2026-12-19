@@ -51,6 +51,17 @@ class MotorTest {
     }
 
     @Test
+    fun `yorumlar hizli secimle, ekran gecikse de hepsi silinir`() {
+        for (boy in listOf(10, 100, Int.MAX_VALUE)) {
+            val ig = SahteInstagram(toplam = 73, tur = Tur.YORUM, secimGecikmesi = 2, silmeGecikmesi = 3, kutuAciklamasiz = true)
+            val m = Motor(Tur.YORUM, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = boy, rastgele = Random(31))
+            assertEquals(DurmaNedeni.LISTE_BOS, calistir(ig, m).neden, "parti $boy")
+            assertEquals(73, ig.silinen, "parti $boy")
+            assertEquals(73, ig.kareDokunusu, "parti $boy: her yoruma bir kez dokunulmalı")
+        }
+    }
+
+    @Test
     fun `onay dugmesi alt cubukla ayni yerde cikinca da onaylar`() {
         val ig = SahteInstagram(toplam = 9, onayAyniYerde = true)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, rastgele = Random(4))

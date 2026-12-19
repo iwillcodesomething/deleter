@@ -10,6 +10,10 @@ SIFRELI="imza/deleter.keystore.enc"
 ANAHTAR="$RUNNER_TEMP/deleter.keystore"
 
 if [ -n "${KEYSTORE_PAROLA:-}" ]; then
+  if [ ! -f "$SIFRELI" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+    echo "::error::Etiketli sürüm için kalıcı anahtar dalda olmalı. Önce bir dal derlemesi anahtarı üretsin."
+    exit 1
+  fi
   if [ -f "$SIFRELI" ]; then
     openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$SIFRELI" -out "$ANAHTAR" -pass env:KEYSTORE_PAROLA
   else
@@ -26,6 +30,10 @@ if [ -n "${KEYSTORE_PAROLA:-}" ]; then
   fi
   echo "tur=kalici" >> "$GITHUB_OUTPUT"
 else
+  if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+    echo "::error::Etiketli (gerçek) sürüm geçici anahtarla imzalanmaz: KEYSTORE_PAROLA secret'ı gerekli."
+    exit 1
+  fi
   GECICI="gecici-$(openssl rand -hex 16)"
   keytool -genkeypair -keystore "$ANAHTAR" -storetype PKCS12 -alias deleter \
     -keyalg RSA -keysize 2048 -validity 3650 \

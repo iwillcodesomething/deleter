@@ -3,6 +3,7 @@ name: Android
 on:
   push:
     branches: [main, "claude/**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -40,6 +41,7 @@ jobs:
       - name: APK derle
         env:
           DELETER_SURUM_KODU: ${{ github.run_number }}
+          DELETER_SURUM_ADI: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           KEYSTORE_PAROLA: ${{ secrets.KEYSTORE_PAROLA }}
         run: ./gradlew --no-daemon :app:assembleRelease
 

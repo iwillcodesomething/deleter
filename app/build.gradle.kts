@@ -7,6 +7,8 @@ plugins {
 
 // Sürüm numarası CI'daki çalıştırma sırasından gelir; her APK bir öncekinin üstüne kurulur.
 val surumKodu = (System.getenv("DELETER_SURUM_KODU") ?: "1").toInt()
+// Etiketli sürümde (ör. v1.0.0) ad etiketten gelir; dal derlemeleri 0.1.<çalıştırma no>.
+val surumAdi = System.getenv("DELETER_SURUM_ADI")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "0.1.$surumKodu"
 
 // İmza anahtarı repoda değil: CI çalışırken geçici klasöre açılır (bkz. .github/imza.sh).
 val anahtarYolu = System.getenv("DELETER_KEYSTORE")?.takeIf { it.isNotBlank() }
@@ -22,7 +24,7 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = surumKodu
-        versionName = "0.1.$surumKodu"
+        versionName = surumAdi
     }
 
     signingConfigs {
