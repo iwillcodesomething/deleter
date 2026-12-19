@@ -1,5 +1,14 @@
 # Durum
 
+## 2026-12-19 — süre dökümü, uyarlanır bekleme, README
+- Her çalışmada aşama aşama süre ölçülüyor (okuma, Seç, dokunma, kaydırma, seçimin yansıması, onay, Instagram'ın silmesi, dinlenme); panel parti sürelerini, Tanı raporu dökümün tamamını gösteriyor. Ayrıntı: [PROFIL.md](PROFIL.md).
+- Parmak dokunuşları arası 18–24 ms'den 12–16 ms'ye indi.
+- Uyarlanır bekleme: ekran beklemeleri sorunsuzken kısalıyor, dokunuş kaçınca uzuyor; partiler arası dinlenme Instagram yavaşlayınca ya da hata verince uzuyor, hiçbir zaman ayardakinden kısa olmuyor. İşlem engelinde durma ve günlük sınır aynı.
+- Benzetimde 100 beğeni, onay ve silme dahil: tıklamayla 5,9 sn, parmakla 8,8 sn, Instagram silmeyi geç bitirse bile 11,1 sn (hedef 15 sn altı).
+- README kurulum ve kullanım için yenilendi (Türkçe, kısa İngilizce).
+- 33 test geçiyor.
+- **Doğrulanmadı:** telefondaki gerçek süre ve 100'lük gerçek Sil, Yorumlar ekranı.
+
 ## 2026-12-15 — makine hızında seçim
 - 0.1.7 denemesi: 100 beğeni 39 sn. Süre şuralara gidiyordu: her ekran okumasında düğüm önbelleği baştan boşaltılıp bütün ağaç yeniden çekiliyordu; kareler tek tek, her dokunuşun bitmesi beklenerek seçiliyordu; her geçişten sonra doğrulama ve kaydırma ayrı adımlardı; adımlar arası en az 150 ms sabit bekleme vardı.
 - Değişenler:

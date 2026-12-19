@@ -12,12 +12,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import deleter.motor.Adim
+import deleter.motor.Asama
 import deleter.motor.Dikdortgen
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
 import deleter.motor.Motor
 import deleter.motor.Tani
 import deleter.motor.UiDugum
+import deleter.motor.ZamanProfili
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,6 +68,16 @@ class TemizlikServisi : AccessibilityService() {
     private var okumaSayisi = 0
     private var okumaToplamMs = 0L
     private var sonTemizleme = 0L
+    private var sonOkumaMs = 0L
+
+    /** Aşama aşama süre dökümü (bkz. docs/PROFIL.md). */
+    private var profil = ZamanProfili()
+    /** Son adımın beklemesinin başladığı an ve sayılacağı aşama. */
+    private var bekleBasi = 0L
+    private var bekleAsama = Asama.DIGER
+    private var partiBas = 0L
+    private var oncekiParti = 0
+    private var oncekiSilinen = 0
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -165,7 +177,8 @@ class TemizlikServisi : AccessibilityService() {
             cevir(kok, 0, liste)?.let { kokler.add(it) }
         }
         okumaSayisi++
-        okumaToplamMs += (System.nanoTime() - bas) / 1_000_000
+        sonOkumaMs = (System.nanoTime() - bas) / 1_000_000
+        okumaToplamMs += sonOkumaMs
         if (kokler.isEmpty()) return null
         dugumler = liste
         return UiDugum(no = -1, cocuklar = kokler)
@@ -229,6 +242,11 @@ class TemizlikServisi : AccessibilityService() {
         okumaSayisi = 0
         okumaToplamMs = 0L
         tazeIstendi = true
+        profil = ZamanProfili()
+        bekleBasi = 0L
+        partiBas = System.currentTimeMillis()
+        oncekiParti = 0
+        oncekiSilinen = 0
         motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
@@ -249,7 +267,14 @@ class TemizlikServisi : AccessibilityService() {
     private fun adimAt() {
         val m = motor ?: return
         if (!calisiyor) return
+        val basla = System.currentTimeMillis()
+        if (bekleBasi > 0) {
+            profil.ekle(bekleAsama, basla - bekleBasi)
+            if (bekleAsama == Asama.DINLENME) partiBas = basla
+            bekleBasi = 0L
+        }
         val kok = goruntu(tazeIstendi)
+        profil.ekle(Asama.OKUMA, sonOkumaMs)
         if (kok == null) {
             bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
             return
@@ -260,6 +285,11 @@ class TemizlikServisi : AccessibilityService() {
             Adim.Dur(DurmaNedeni.ARAYUZ_TANINMADI, t.javaClass.simpleName + ": " + (t.message ?: ""))
         }
         secimSuresiniIzle(m)
+        if (m.partiSayisi > oncekiParti) {
+            profil.partiBitti(m.silinen - oncekiSilinen, System.currentTimeMillis() - partiBas)
+            oncekiParti = m.partiSayisi
+            oncekiSilinen = m.silinen
+        }
         if (adim is Adim.Dur) {
             bitir(adim)
             return
@@ -271,10 +301,18 @@ class TemizlikServisi : AccessibilityService() {
             if (m.faz == Motor.Faz.SECILIYOR) append("\nSeçili: ${m.secilen}")
             if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
             if (bekle >= 5_000) append("\nInstagram'ı yormamak için ${bekle / 1000} sn bekliyorum.")
+            if (bekle >= 5_000 && m.uyum.dinlenme > 1.0) append(" Instagram yavaş yanıt verdiği için bekleme uzatıldı.")
         }
         mesaj(metin)
         val no = calismaNo
-        val devam: () -> Unit = { if (calisiyor && calismaNo == no) ana.postDelayed(dongu, bekle) }
+        val asama = m.sonAsama
+        val devam: () -> Unit = {
+            if (calisiyor && calismaNo == no) {
+                bekleBasi = System.currentTimeMillis()
+                bekleAsama = asama
+                ana.postDelayed(dongu, bekle)
+            }
+        }
         when (adim) {
             is Adim.Coklu -> cokluUygula(adim, no, devam)
             is Adim.Kaydir -> kaydirAdimi(adim, no, devam)
@@ -304,6 +342,7 @@ class TemizlikServisi : AccessibilityService() {
      * - ardından istenmişse liste aynı adımda kaydırılır.
      */
     private fun cokluUygula(c: Adim.Coklu, no: Int, bitince: () -> Unit) {
+        val t0 = System.currentTimeMillis()
         val parmakla = ArrayList<Adim.Dokun>()
         for (d in c.dokunuslar) {
             val n = dugumler.getOrNull(d.no)
@@ -315,6 +354,7 @@ class TemizlikServisi : AccessibilityService() {
             if (!tiklandi) parmakla.add(d)
         }
         val sonra: () -> Unit = {
+            profil.ekle(Asama.DOKUNUS, System.currentTimeMillis() - t0)
             val k = c.kaydir
             if (k != null && calisiyor && calismaNo == no) parmakKaydir(k.sinir, no, bitince) else bitince()
         }
@@ -342,7 +382,7 @@ class TemizlikServisi : AccessibilityService() {
             val yol = Path().apply { moveTo(d.x.toFloat(), d.y.toFloat()) }
             b.addStroke(GestureDescription.StrokeDescription(yol, t, DOKUNUS_MS))
             adet++
-            t += maxOf(DOKUNUS_MS + 5, d.sonraBekle)
+            t += maxOf(DOKUNUS_MS + 2, d.sonraBekle)
         }
         val sonraki: () -> Unit = { if (i < liste.size) topluDokun(liste, i, no, bitince) else bitince() }
         if (adet == 0) {
@@ -381,7 +421,12 @@ class TemizlikServisi : AccessibilityService() {
      * Liste kendisi kaydırılamıyorsa (Instagram 459 ızgarası) parmakla hızlı ve uzun bir kaydırma.
      * Sonda parmak kısa süre bekletilir ki liste savrulmasın ve okunan kareler yerinde kalsın.
      */
-    private fun parmakKaydir(s: Dikdortgen, no: Int, bitince: () -> Unit) {
+    private fun parmakKaydir(s: Dikdortgen, no: Int, bitti: () -> Unit) {
+        val t0 = System.currentTimeMillis()
+        val bitince: () -> Unit = {
+            profil.ekle(Asama.KAYDIRMA, System.currentTimeMillis() - t0)
+            bitti()
+        }
         if (s.gen <= 0 || s.yuk <= 0) {
             bitince()
             return
@@ -436,13 +481,22 @@ class TemizlikServisi : AccessibilityService() {
         val m = motor
         calisiyor = false
         ana.removeCallbacks(dongu)
+        if (bekleBasi > 0) profil.ekle(bekleAsama, System.currentTimeMillis() - bekleBasi)
+        bekleBasi = 0L
+        if (!profil.bos()) {
+            kayit.sonProfil = profil.rapor() + (m?.let { "\nUyarlanır bekleme: ${it.uyum}" } ?: "")
+        }
         val metin = buildString {
             append(d.neden.mesaj)
             if (d.ayrinti.isNotBlank() && d.neden != DurmaNedeni.DENEME_TAMAM) append('\n').append(d.ayrinti)
             if (m != null && m.deneme) append('\n').append(m.rapor.ozet(m.tur))
             if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
             if (m != null && !m.deneme) append("\nBu oturumda ${m.silinen} ${m.tur.ad} silindi.")
+            for ((i, pr) in profil.partiler.withIndex().toList().takeLast(3)) {
+                append("\nParti ${i + 1}: ${pr.first} öğe ${ZamanProfili.sn(pr.second)} sn (dinlenme hariç)")
+            }
             if (okumaSayisi > 0) append("\nEkran okuma: $okumaSayisi kez, ortalama ${okumaToplamMs / okumaSayisi} ms")
+            if (!profil.bos()) append("\nAyrıntılı süre dökümü Tanı raporunda.")
         }
         // Kareler tıklamayla seçilmiyorsa bir dahaki sefer doğrudan parmakla başla.
         if (m != null && (m.secilen > 0 || m.silinen > 0)) kayit.tiklama = m.tiklamaModu
@@ -485,6 +539,8 @@ class TemizlikServisi : AccessibilityService() {
             append("Tarih: ").append(tarih).append('\n')
             append("Son durum: ").append(durumMetni.replace('\n', ' ')).append('\n')
             append("Dokunuş: ").append(if (kayit.tiklama) "tıklama" else "parmak").append('\n')
+            val sp = kayit.sonProfil
+            if (sp.isNotEmpty()) append("Son çalışma\n").append(sp).append('\n')
             if (okumaSayisi > 0) append("Ekran okuma: ").append(okumaSayisi).append(" kez, ortalama ").append(okumaToplamMs / okumaSayisi).append(" ms\n")
             append('\n')
             append(Tani.ozet(EkranAnalizi(kok, panel.bolge())))

@@ -129,49 +129,123 @@ class MotorTest {
      * tıklaması 3 ms, parmak dokunuşları tek harekette [Adim.Dokun.sonraBekle] arayla, kaydırma
      * hareketi 310 ms. Motorun istediği beklemeler eklenir; partiler arası dinlenme sayılmaz.
      */
-    private fun yuzBegeniSuresi(hiz: HizAyari, tiklamaCalismaz: Boolean, gecikme: Int = 0): Pair<Long, Long> {
+    /**
+     * 100 beğeninin benzetimli süresi, aşama aşama. Varsayımlar: ekran okuma 100 ms, erişilebilirlik
+     * tıklaması 3 ms, parmak dokunuşları arasında motorun verdiği aralık, kaydırma 280 ms (220 ms
+     * sürükleme + 60 ms tutma), Instagram'ın silmeyi bitirmesi [silmeOkuma] okuma. Dinlenme hariç.
+     */
+    private fun yuzBegeniProfili(
+        hiz: HizAyari,
+        tiklamaCalismaz: Boolean,
+        gecikme: Int = 0,
+        silmeOkuma: Int = 0,
+    ): Pair<Long, ZamanProfili> {
         val okuma = 100L
-        val ig = SahteInstagram(toplam = 100, tiklamaCalismaz = tiklamaCalismaz, secimGecikmesi = gecikme)
+        val ig = SahteInstagram(toplam = 100, tiklamaCalismaz = tiklamaCalismaz, secimGecikmesi = gecikme, silmeGecikmesi = silmeOkuma)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = hiz, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(15))
+        val p = ZamanProfili()
         var secim = 0L
-        var toplamSure = 0L
         var secimBitti = false
         var adim = 0
         while (ig.silinen < 100) {
             val a = m.adim(ig.goruntu())
             if (a is Adim.Dur) error("Durmamalıydı: ${a.ayrinti}")
             check(adim++ < 500)
-            val sure = okuma + when (a) {
+            p.ekle(Asama.OKUMA, okuma)
+            when (a) {
                 is Adim.Coklu -> {
                     val dokun = if (a.dokunuslar.all { it.tikla } && !tiklamaCalismaz) 3L * a.dokunuslar.size
-                    else a.dokunuslar.sumOf { it.sonraBekle } + 15
-                    dokun + (if (a.kaydir != null) 310 else 0) + a.sonraBekle
+                    else a.dokunuslar.sumOf { it.sonraBekle } + 10
+                    p.ekle(Asama.DOKUNUS, dokun)
+                    if (a.kaydir != null) p.ekle(Asama.KAYDIRMA, 280)
+                    p.ekle(m.sonAsama, a.sonraBekle)
                 }
-                is Adim.Kaydir -> 310 + a.sonraBekle
-                else -> maxOf(50L, a.sonraBekle)
+                is Adim.Kaydir -> {
+                    p.ekle(Asama.KAYDIRMA, 280)
+                    p.ekle(m.sonAsama, a.sonraBekle)
+                }
+                else -> p.ekle(m.sonAsama, maxOf(30L, a.sonraBekle))
             }
-            toplamSure += sure
             if (!secimBitti && m.faz != Motor.Faz.SECILIYOR && m.faz != Motor.Faz.BASLA && m.faz != Motor.Faz.SECIM_BEKLE) {
                 secimBitti = true
-                secim = toplamSure
+                secim = p.calismaSuresi()
             }
             ig.uygula(a)
         }
         assertEquals(100, ig.silinen)
-        return secim to toplamSure
+        p.partiBitti(100, p.calismaSuresi())
+        return secim to p
     }
 
     @Test
     fun `yuz begeni suresi olculur`() {
-        val (tSecim, tToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = false)
-        val (pSecim, pToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = true)
-        val (gSecim, gToplam) = yuzBegeniSuresi(HizAyari.TEMKINLI, tiklamaCalismaz = true, gecikme = 2)
-        println("Tıklama ile: 100 beğeni ${tSecim / 1000.0} sn'de seçildi, ${tToplam / 1000.0} sn'de silindi")
-        println("Parmakla: 100 beğeni ${pSecim / 1000.0} sn'de seçildi, ${pToplam / 1000.0} sn'de silindi")
-        println("Parmakla, ekran 2 okuma geç: 100 beğeni ${gSecim / 1000.0} sn'de seçildi, ${gToplam / 1000.0} sn'de silindi")
+        val (tSecim, t) = yuzBegeniProfili(HizAyari.TEMKINLI, tiklamaCalismaz = false)
+        val (pSecim, p) = yuzBegeniProfili(HizAyari.TEMKINLI, tiklamaCalismaz = true)
+        val (gSecim, g) = yuzBegeniProfili(HizAyari.TEMKINLI, tiklamaCalismaz = true, gecikme = 2)
+        // Instagram'ın silmeyi ~2 sn'de bitirdiği (6 okuma) kötü durum.
+        val (_, s) = yuzBegeniProfili(HizAyari.TEMKINLI, tiklamaCalismaz = true, gecikme = 2, silmeOkuma = 6)
+        for ((ad, sec, pr) in listOf(
+            Triple("Tıklama ile", tSecim, t),
+            Triple("Parmakla", pSecim, p),
+            Triple("Parmakla, ekran 2 okuma geç", gSecim, g),
+            Triple("Parmakla, ekran geç, Instagram silmeyi 6 okumada bitiriyor", -1L, s),
+        )) {
+            println("== $ad: seçim ${if (sec >= 0) ZamanProfili.sn(sec) else "?"} sn, toplam ${ZamanProfili.sn(pr.calismaSuresi())} sn")
+            println(pr.rapor())
+        }
         assertTrue(tSecim < 6_000, "tıklama: $tSecim ms")
         assertTrue(pSecim < 10_000, "parmak: $pSecim ms")
         assertTrue(gSecim < 13_000, "gecikmeli: $gSecim ms")
+        // Hedef: onay ve Instagram'ın silmesi dahil 100 beğeni 15 sn'nin altında.
+        for (pr in listOf(t, p, g, s)) assertTrue(pr.calismaSuresi() < 15_000, pr.rapor())
+    }
+
+    @Test
+    fun `kacan dokunuslarda ekran beklemesi uzar, temiz partide kisalir`() {
+        val ig = SahteInstagram(toplam = 300, kacanHer = 7)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 100, rastgele = Random(21))
+        var enYuksek = 1.0
+        var n = 0
+        while (ig.silinen < 100) {
+            val a = m.adim(ig.goruntu())
+            check(a !is Adim.Dur) { (a as Adim.Dur).ayrinti }
+            enYuksek = maxOf(enYuksek, m.uyum.ekran)
+            ig.uygula(a)
+            check(n++ < 2000)
+        }
+        assertTrue(enYuksek > 1.0, "kaçan dokunuşta ekran beklemesi uzamalı")
+        assertEquals(100, ig.silinen, "kaçan dokunuşlar yeniden denenmeli")
+        val temiz = Uyum().apply { repeat(5) { temizParti() } }
+        assertEquals(Uyum.EKRAN_MIN, temiz.ekran)
+        assertEquals(1.0, temiz.dinlenme, "dinlenme ayardakinden hiç kısalmaz")
+    }
+
+    @Test
+    fun `instagram yavas silerse dinlenme uzar ama ayardakinden hic kisalmaz`() {
+        val ig = SahteInstagram(toplam = 60, silmeGecikmesi = 14)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(22))
+        val dinlenmeler = ArrayList<Long>()
+        var n = 0
+        while (true) {
+            val a = m.adim(ig.goruntu())
+            if (a is Adim.Dur) break
+            if (m.sonAsama == Asama.DINLENME) dinlenmeler += a.sonraBekle
+            ig.uygula(a)
+            check(n++ < 5000)
+        }
+        assertEquals(60, ig.silinen)
+        assertTrue(dinlenmeler.isNotEmpty())
+        assertTrue(dinlenmeler.all { it >= hizliTest.partiArasiMinMs }, "dinlenme ayarın altına inmemeli: $dinlenmeler")
+        assertTrue(m.uyum.dinlenme > 1.0, "yavaş silmede dinlenme uzamalı")
+        assertTrue(m.uyum.dinlenme <= Uyum.DINLENME_MAX)
+    }
+
+    @Test
+    fun `islem engeli uyarlanir beklemeden bagimsiz hemen durdurur`() {
+        val ig = SahteInstagram(toplam = 100, engelSonrasi = 20, kacanHer = 5, silmeGecikmesi = 3)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(23))
+        assertEquals(DurmaNedeni.ENGEL, calistir(ig, m).neden)
+        assertEquals(20, m.silinen)
     }
 
     @Test

@@ -26,7 +26,12 @@ class SahteInstagram(
     val secimGecikmesi: Int = 0,
     /** Seçim kutularında açıklama olmasın (kareler yalnızca yerinden tanınır). */
     val kutuAciklamasiz: Boolean = false,
+    /** Onaydan sonra silme ancak bu kadar okuma sonra biter (Instagram'ın sunucu yanıtı). */
+    val silmeGecikmesi: Int = 0,
+    /** Her bu kadar kare dokunuşundan biri kaybolsun (0: hiçbiri). */
+    val kacanHer: Int = 0,
 ) {
+    private var bekleyenSilme = -1
     var secimModu = false
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
     var onayAcik = false
@@ -114,6 +119,10 @@ class SahteInstagram(
 
     fun goruntu(yasak: Dikdortgen? = null): EkranAnalizi {
         okumaSayisi++
+        if (bekleyenSilme > 0) {
+            bekleyenSilme--
+            if (bekleyenSilme == 0) { bekleyenSilme = -1; silmeyiBitir() }
+        }
         val it = bekleyenSecim.iterator()
         while (it.hasNext()) {
             val b = it.next()
@@ -176,19 +185,25 @@ class SahteInstagram(
                 onayAcik = false
                 val adet = secili.size
                 if (silinen + adet > engelSonrasi) { engel = true; secimModu = false; secili.clear(); return }
-                silinen += adet
-                toplam -= adet
-                secili.clear()
-                secimModu = false
-                ilkOge = 0
+                if (silmeGecikmesi > 0) bekleyenSilme = silmeGecikmesi else silmeyiBitir()
             }
             rol == "tamam" -> engel = false
             rol.startsWith("oge:") || rol.startsWith("kutu:") -> {
                 kareDokunusu++
                 val i = rol.substringAfter(':').toInt()
                 if (!secimModu) { acilanGonderi = true; return }
+                if (kacanHer > 0 && kareDokunusu % kacanHer == 0) return
                 if (secimGecikmesi > 0) bekleyenSecim += intArrayOf(i, secimGecikmesi) else sec(i)
             }
         }
+    }
+
+    private fun silmeyiBitir() {
+        val adet = secili.size
+        silinen += adet
+        toplam -= adet
+        secili.clear()
+        secimModu = false
+        ilkOge = 0
     }
 }

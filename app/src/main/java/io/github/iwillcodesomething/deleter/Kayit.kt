@@ -51,6 +51,13 @@ class Kayit(baglam: Context) {
             p.edit().putBoolean("tiklama", v).apply()
         }
 
+    /** Son çalışmanın aşama aşama süre dökümü (tanı raporu için). */
+    var sonProfil: String
+        get() = p.getString("sonProfil", "") ?: ""
+        set(v) {
+            p.edit().putString("sonProfil", v).apply()
+        }
+
     var sonDeneme: String
         get() = p.getString("sonDeneme", "") ?: ""
         set(v) {

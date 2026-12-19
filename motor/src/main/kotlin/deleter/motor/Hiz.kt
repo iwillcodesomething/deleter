@@ -30,11 +30,11 @@ data class HizAyari(
         fun partiAdi(n: Int): String = if (n == Int.MAX_VALUE) "Instagram'ın izin verdiği kadar" else "$n"
 
         // Seçim dokunuşları yalnızca telefondaki ekranı değiştirir, Instagram'a istek gitmez;
-        // bu yüzden her hızda aynı ve hızlıdır (parmak dokunuşları arası 18–24 ms).
+        // bu yüzden her hızda aynı ve hızlıdır (parmak dokunuşları arası 12–16 ms; her dokunuş 10 ms).
         // Bekleme, gerçek silmenin olduğu partiler arasındadır.
-        val TEMKINLI = HizAyari("temkinli", "Temkinli", 18, 24, 15_000, 25_000, 8, 180_000, 300)
-        val NORMAL = HizAyari("normal", "Normal", 18, 24, 8_000, 15_000, 10, 120_000, 600)
-        val HIZLI = HizAyari("hizli", "Hızlı (riskli)", 18, 24, 4_000, 8_000, 12, 90_000, 1500)
+        val TEMKINLI = HizAyari("temkinli", "Temkinli", 12, 16, 15_000, 25_000, 8, 180_000, 300)
+        val NORMAL = HizAyari("normal", "Normal", 12, 16, 8_000, 15_000, 10, 120_000, 600)
+        val HIZLI = HizAyari("hizli", "Hızlı (riskli)", 12, 16, 4_000, 8_000, 12, 90_000, 1500)
 
         val HEPSI = listOf(TEMKINLI, NORMAL, HIZLI)
 

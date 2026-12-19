@@ -19,3 +19,4 @@
 17. **Repo herkese açık.** Ekrem'in GitHub Actions kotası özel repolarda dolu; açık repolarda derleme ücretsiz.
 18. **V1'de Hareketlerin ekranına gitmeyi kullanıcı yapar.** Otomatik gezinme yeni bir hata kaynağı; önce asıl silme akışı doğrulanacak (V2).
 19. **Seçim makine hızında, bekleme partiler arasında.** Seçim yalnızca telefondaki ekranı değiştirir; bu yüzden kareler toplu tıklanır ya da tek çok-parmaklı hareketle dokunulur, doğrulama yalnızca sayaçla yapılır, sabit bekleme yoktur (0.1.7'de 100 beğeni 39 sn bulundu). İşlem engeli riski silme isteklerindedir; parti arası dinlenme, günlük sınır ve engelde durma aynen kalır.
+20. **Uyarlanır bekleme hesabı korumak içindir, hızlandırmak için değil.** Ekran beklemeleri (yalnızca telefondaki ekranı izler) sorunsuzken kısalabilir; Instagram'a giden silme isteklerinin arasındaki dinlenme yalnızca uzayabilir ve hız ayarındakinin altına inmez. İşlem engelinde durma ve günlük sınır bundan bağımsızdır.
