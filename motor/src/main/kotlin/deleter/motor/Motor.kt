@@ -1,0 +1,515 @@
+package deleter.motor
+
+import kotlin.random.Random
+
+/** Motorun telefona yaptırdığı tek bir iş. Her adımdan sonra [sonraBekle] ms beklenir. */
+sealed class Adim {
+    abstract val sonraBekle: Long
+
+    /** Düğüme dokun. [tikla] true ise önce erişilebilirlik tıklaması denenir, olmazsa (x,y) noktasına dokunulur. */
+    data class Dokun(val no: Int, val x: Int, val y: Int, val tikla: Boolean, override val sonraBekle: Long) : Adim()
+
+    /**
+     * Ekrandaki birden çok kareye tek seferde dokun: erişilebilirlik tıklamaları beklemeden art arda,
+     * parmak dokunuşları tek bir çok-dokunuşlu harekette [Dokun.sonraBekle] ms arayla.
+     * [kaydir] verilmişse dokunuşlar biter bitmez liste kaydırılır. En sonda [sonraBekle] beklenir.
+     */
+    data class Coklu(val dokunuslar: List<Dokun>, override val sonraBekle: Long, val kaydir: Kaydir? = null) : Adim()
+
+    /** Listeyi bir sayfa kaydır. Erişilebilirlik kaydırması olmazsa [sinir] içinde parmakla kaydırılır. */
+    data class Kaydir(val no: Int, val sinir: Dikdortgen, override val sonraBekle: Long) : Adim()
+
+    data class Geri(override val sonraBekle: Long) : Adim()
+
+    /** [tazeOku]: bir sonraki okumada erişilebilirlik önbelleği boşaltılsın (ekran geç güncelleniyor olabilir). */
+    data class Bekle(override val sonraBekle: Long, val tazeOku: Boolean = false) : Adim()
+
+    data class Dur(val neden: DurmaNedeni, val ayrinti: String = "") : Adim() {
+        override val sonraBekle: Long get() = 0
+    }
+}
+
+enum class DurmaNedeni(val mesaj: String) {
+    LISTE_BOS("Listede silinecek bir şey kalmadı."),
+    DENEME_TAMAM("Deneme bitti, hiçbir şey silinmedi."),
+    GUNLUK_SINIR("Bugünkü sınıra ulaşıldı. Yarın devam edebilirsin."),
+    ENGEL("Instagram işlem engeli gösterdi. Durdum; en az 24 saat beklemen önerilir."),
+    HATA_TEKRAR("Instagram üst üste hata verdi. Durdum."),
+    YANLIS_EKRAN("Önce Instagram'da Hareketlerin > Beğeniler ya da Yorumlar ekranını aç."),
+    ARAYUZ_TANINMADI("Instagram ekranını tanıyamadım. \"Tanı\" ile rapor gönderirsen düzeltirim."),
+    EKRANDAN_CIKILDI("Instagram ekranından çıkıldı. Durdum."),
+    KULLANICI("Durduruldu."),
+}
+
+/** Deneme modunun ne bulduğu: gerçek silme öncesi her adımın telefonda çalıştığını gösterir. */
+data class DenemeRaporu(
+    val secButonuBulundu: Boolean = false,
+    val secimModuAcildi: Boolean = false,
+    val ekrandakiOge: Int = 0,
+    val dokunulan: Int = 0,
+    val eylemButonuBulundu: Boolean = false,
+    val eylemEtkin: Boolean = false,
+    val eylemSayisi: Int? = null,
+) {
+    fun ozet(tur: Tur): String = buildString {
+        append(if (secButonuBulundu) "✓ Seç düğmesi" else "✗ Seç düğmesi yok")
+        append(if (secimModuAcildi) "\n✓ Seçim modu açıldı" else "\n✗ Seçim modu açılmadı")
+        append("\n• İlk ekranda $ekrandakiOge öğe vardı, $dokunulan öğe seçildi")
+        if (eylemButonuBulundu) {
+            if (eylemEtkin) {
+                append("\n✓ Silme düğmesi bulundu")
+                if (eylemSayisi != null) append(" (\"$eylemSayisi\" yazıyor)")
+                append("\nGerçek modda bu partide $dokunulan ${tur.ad} silinirdi.")
+            } else {
+                append("\n✗ Silme düğmesi var ama pasif kaldı (seçim tutmadı)")
+            }
+        } else {
+            append("\n✗ Silme düğmesi bulunamadı")
+        }
+    }
+
+    val basarili: Boolean get() = secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
+}
+
+/**
+ * Instagram'ın "Hareketlerin" ekranında seç > sil > onayla döngüsünü yürüten durum makinesi.
+ * Telefondan bağımsızdır: her çağrıda ekranın son hâlini alır, bir sonraki adımı döndürür.
+ *
+ * Güvenlik kuralları:
+ *  - Seçim modu doğrulanmadan hiçbir öğeye dokunulmaz (yanlışlıkla gönderi açıp beğenmemek için).
+ *  - Her adımda işlem engeli aranır; görülürse hemen durulur.
+ *  - Silme yalnızca onay penceresinde aynı eylem yazısı görülünce onaylanır.
+ */
+class Motor(
+    val tur: Tur,
+    val deneme: Boolean,
+    private val hiz: HizAyari,
+    /** Bugün daha silinebilecek öğe sayısı. */
+    private val gunlukKalan: Int,
+    /** Bir partide seçilecek en fazla öğe. [Int.MAX_VALUE]: Instagram'ın izin verdiği kadar. */
+    val partiBoyutu: Int = 100,
+    /** Önceki çalışmada erişilebilirlik tıklaması işe yaramadıysa false: doğrudan parmakla başlanır. */
+    tiklamaIlk: Boolean = true,
+    private val rastgele: Random = Random.Default,
+    /** Bir parti silindiğinde (adet) çağrılır; kayıt için. */
+    private val partiSilindi: (Int) -> Unit = {},
+) {
+    enum class Faz { BASLA, SECIM_BEKLE, SECILIYOR, ONAYLA, ONAY_BEKLE, SILINIYOR, DENEME_CIKIS }
+
+    var faz: Faz = Faz.BASLA
+        private set
+    var silinen: Int = 0
+        private set
+    var partiSayisi: Int = 0
+        private set
+    var rapor: DenemeRaporu = DenemeRaporu()
+        private set
+    /** Uyarlanır bekleme (bkz. [Uyum]). */
+    val uyum = Uyum()
+    /** Son döndürülen adımın beklemesi hangi aşamaya sayılır (süre dökümü için). */
+    var sonAsama: Asama = Asama.DIGER
+        private set
+    private var dinlenmeAdimi = false
+    private var hataAdimi = false
+    /** Bu partide kaçan dokunuş ya da başka sorun oldu mu. */
+    private var partiSorunu = false
+
+    private var partiHedef = 0
+    /** Bu partide seçili olan öğe sayısı (düğmedeki "(n)" ya da ☑ sayımı). */
+    var secilen: Int = 0
+        private set
+    /** Instagram daha fazla seçtirmedi mi (seçim sınırı)? */
+    var secimSiniriGoruldu: Boolean = false
+        private set
+    /** İlk geçişte dokunulan karelerin yerleri; seçimin tuttuğu doğrulanınca null olur. */
+    private var gecis: List<Dikdortgen>? = null
+    private var gecisOncesiSayi: Int? = null
+    /** Seçimin bu partide tuttuğu görüldü mü? Görüldükten sonra her ekranda beklemeden devam edilir. */
+    private var dogrulandi = false
+    /** Bu partide dokunulan (tutması beklenen) öğe sayısı. Sayaç geriden gelebilir. */
+    private var istenen = 0
+    /** Son uzlaşmada sayacın gösterdiği sayı; değişmediyse Instagram daha fazla seçtirmiyor demektir. */
+    private var sonUzlasma = -1
+    /**
+     * Bu partide dokunulan kareler. Ekran geç güncellenirse dokunulmuş kare bir süre ☐ görünebilir;
+     * ona yeniden dokunmak seçimi geri alır. Anahtar, ekranda tekse karenin açıklaması (kaydırınca da
+     * tanınır), değilse yeri (kaydırınca silinir).
+     */
+    private val dokunulanlar = HashSet<String>()
+    /** Önce erişilebilirlik tıklaması denenir; seçim olmazsa parmak dokunuşuna geçilir. */
+    var tiklamaModu: Boolean = tiklamaIlk
+        private set
+    private var bosKaydirma = 0
+    private var bekleme = 0
+    private var secDenemesi = 0
+    private var bosSayac = 0
+    private var kaydirma = 0
+    private var hataSayac = 0
+    private var sonSayi = 0
+    private var eylemSinir: Dikdortgen? = null
+    private var eylemHedefSinir: Dikdortgen? = null
+    private var eylemOnceSayi = 0
+    private var ilkKontrol = false
+
+    private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
+
+    private fun dokun(analiz: EkranAnalizi, d: UiDugum, bekle: Long): Adim.Dokun {
+        // Instagram'ın Bloks düğmeleri erişilebilirlik tıklamasını "kabul edip" bir şey yapmayabiliyor;
+        // bu yüzden her zaman parmak dokunuşu (tikla = false).
+        val h = analiz.tiklanabilirAta(d)
+        return Adim.Dokun(h.no, d.sinir.ortaX, d.sinir.ortaY, tikla = false, sonraBekle = bekle)
+    }
+
+    fun adim(e: EkranAnalizi): Adim {
+        dinlenmeAdimi = false
+        hataAdimi = false
+        val a = adimIc(e)
+        sonAsama = when {
+            a is Adim.Dur -> Asama.DIGER
+            dinlenmeAdimi -> Asama.DINLENME
+            hataAdimi -> Asama.HATA
+            else -> when (faz) {
+                Faz.BASLA, Faz.SECIM_BEKLE -> Asama.SEC_MODU
+                Faz.SECILIYOR -> Asama.SECIM_BEKLEME
+                Faz.ONAYLA, Faz.ONAY_BEKLE -> Asama.ONAY
+                Faz.SILINIYOR -> Asama.SILME
+                Faz.DENEME_CIKIS -> Asama.DIGER
+            }
+        }
+        return a
+    }
+
+    private fun u(ms: Long): Long = uyum.ekranMs(ms)
+
+    private fun adimIc(e: EkranAnalizi): Adim {
+        if (e.engelVar) return dur(DurmaNedeni.ENGEL)
+        if (e.hataVar && faz != Faz.SILINIYOR) {
+            hataSayac++
+            if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
+            uyum.instagramYavas()
+            hataAdimi = true
+            val ok = e.tamamButonu
+            faz = Faz.BASLA
+            val b = uyum.dinlenmeMs(5_000L * hataSayac)
+            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+        }
+        return when (faz) {
+            Faz.BASLA -> basla(e)
+            Faz.SECIM_BEKLE -> secimBekle(e)
+            Faz.SECILIYOR -> seciliyor(e)
+            Faz.ONAYLA -> onayla(e)
+            Faz.ONAY_BEKLE -> onayBekle(e)
+            Faz.SILINIYOR -> siliniyor(e)
+            Faz.DENEME_CIKIS -> dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+        }
+    }
+
+    private fun kalan(): Int = gunlukKalan - silinen
+
+    private fun basla(e: EkranAnalizi): Adim {
+        if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        if (!ilkKontrol) {
+            val t = e.turTahmini()
+            if (t != tur && !e.secimModu(tur)) return dur(DurmaNedeni.YANLIS_EKRAN)
+            ilkKontrol = true
+        }
+        partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
+        secilen = 0
+        gecis = null
+        gecisOncesiSayi = null
+        dogrulandi = false
+        istenen = 0
+        sonUzlasma = -1
+        dokunulanlar.clear()
+        bekleme = 0
+        kaydirma = 0
+        bosKaydirma = 0
+        partiSorunu = false
+        if (e.secimModu(tur)) {
+            rapor = rapor.copy(secimModuAcildi = true)
+            faz = Faz.SECILIYOR
+            return seciliyor(e)
+        }
+        val sec = e.secButonu
+        if (sec == null) {
+            if (e.ogeler().isEmpty()) {
+                bosSayac++
+                return if (bosSayac >= 4) dur(DurmaNedeni.LISTE_BOS) else Adim.Bekle(1_500)
+            }
+            bosSayac++
+            return if (bosSayac >= 5) dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seç düğmesi bulunamadı.") else Adim.Bekle(1_000)
+        }
+        bosSayac = 0
+        rapor = rapor.copy(secButonuBulundu = true)
+        faz = Faz.SECIM_BEKLE
+        return dokun(e, sec, u(250))
+    }
+
+    private fun secimBekle(e: EkranAnalizi): Adim {
+        if (e.secimModu(tur)) {
+            rapor = rapor.copy(secimModuAcildi = true)
+            faz = Faz.SECILIYOR
+            bekleme = 0
+            return seciliyor(e)
+        }
+        bekleme++
+        if (bekleme < 12) return Adim.Bekle(u(150), tazeOku = bekleme >= 3)
+        secDenemesi++
+        if (secDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seç'e basınca seçim modu açılmadı.")
+        faz = Faz.BASLA
+        return Adim.Bekle(500)
+    }
+
+    private fun aciklama(o: UiDugum): String = (o.aciklama ?: o.metin ?: "").trim()
+
+    /** Kaydırınca yer anahtarları geçersizleşir. */
+    private fun kaydirildi() {
+        dokunulanlar.removeAll { it.startsWith("b:") }
+    }
+
+    private fun onaylaGec(e: EkranAnalizi, sayac: Int?): Adim {
+        secilen = sayac ?: istenen
+        rapor = rapor.copy(dokunulan = secilen)
+        faz = Faz.ONAYLA
+        bekleme = 0
+        return onayla(e)
+    }
+
+    /**
+     * Seçim döngüsü. İlk geçişte seçimin tuttuğu bir kez doğrulanır (☑ ya da "(n)").
+     * Sonra her okumada ekrandaki seçilmemiş karelere tek seferde dokunulur ve hemen kaydırılır;
+     * ekran tek tek beklenmez. Düğmedeki "(n)" sayacı, dokunulan sayıdan çok geride kalınca ya da
+     * hedefe varınca kısa süre beklenip uzlaşılır: kaçan dokunuşlar yeniden denenir, sayaç hiç
+     * artmıyorsa Instagram'ın seçim sınırına gelinmiş sayılır.
+     */
+    private fun seciliyor(e: EkranAnalizi): Adim {
+        if (!e.secimModu(tur)) {
+            // Seçim modu kapandıysa bir öğeye dokunmak gönderiyi açabilir: dur.
+            return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçim modu beklenmedik şekilde kapandı.")
+        }
+        val ogeler = e.ogeler()
+        if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
+        val sayac = e.eylemSayisi(tur)
+
+        // 1) İlk geçişin doğrulanması.
+        val g = gecis
+        if (g != null) {
+            val tutan = g.count { s -> ogeler.any { it.sinir == s && e.seciliMi(it) } }
+            val once = gecisOncesiSayi
+            val artis = if (sayac != null && once != null) sayac - once else 0
+            val ilerleme = maxOf(tutan, artis)
+            if (ilerleme < g.size && bekleme < GECIS_OKUMA) {
+                bekleme++
+                return Adim.Bekle(u(120), tazeOku = bekleme >= 2)
+            }
+            gecis = null
+            bekleme = 0
+            if (ilerleme <= 0) {
+                if (tiklamaModu) {
+                    tiklamaModu = false // aynı karelere parmakla dokunulacak
+                    istenen = sayac ?: 0
+                    dokunulanlar.clear()
+                } else {
+                    return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
+                }
+            } else {
+                dogrulandi = true
+                istenen = if (sayac != null && once != null) sayac else ilerleme
+                sonUzlasma = istenen
+                rapor = rapor.copy(dokunulan = istenen)
+            }
+        }
+
+        val bilinen = sayac ?: istenen
+        if (dogrulandi) rapor = rapor.copy(dokunulan = bilinen)
+
+        // 2) Hedefe varıldı ya da sayaç çok geride: uzlaş.
+        val uzlas = dogrulandi && (istenen >= partiHedef || (sayac != null && istenen - sayac >= GERIDE_SINIR))
+        if (uzlas) {
+            if (sayac == null || sayac >= minOf(istenen, partiHedef)) return onaylaGec(e, sayac)
+            if (bekleme < UZLASMA_OKUMA) {
+                bekleme++
+                return Adim.Bekle(u(120), tazeOku = bekleme >= 2)
+            }
+            bekleme = 0
+            if (sayac == sonUzlasma) {
+                // Dokunulduğu hâlde sayaç hiç artmadı: Instagram daha fazla seçtirmiyor.
+                secimSiniriGoruldu = true
+                return onaylaGec(e, sayac)
+            }
+            sonUzlasma = sayac
+            istenen = sayac // kaçan dokunuşlar yeniden denenecek
+            partiSorunu = true
+            uyum.kacanDokunus()
+        }
+
+        // 3) Ekrandaki seçilmemiş, bu partide dokunulmamış karelere tek seferde dokun.
+        val aciklamalar = ogeler.groupingBy { aciklama(it) }.eachCount()
+        fun anahtar(o: UiDugum): String {
+            val a = aciklama(o)
+            return if (a.isNotBlank() && aciklamalar[a] == 1) "a:$a" else "b:${o.sinir.anahtar()}"
+        }
+        val adaylar = ogeler.filter { !e.seciliMi(it) && anahtar(it) !in dokunulanlar && e.dokunmaNoktasi(it) != null }
+        val l = e.liste
+        if (adaylar.isNotEmpty() && istenen < partiHedef) {
+            val al = adaylar.take(partiHedef - istenen)
+            istenen += al.size
+            al.forEach { dokunulanlar += anahtar(it) }
+            bosKaydirma = 0
+            bekleme = 0
+            val dokunuslar = al.map { o ->
+                val h = e.dokunmaHedefi(o)
+                val (x, y) = e.dokunmaNoktasi(o)!!
+                Adim.Dokun(h.no, x, y, tikla = tiklamaModu, sonraBekle = (hiz.dokunusArasi(rastgele) * uyum.ekran).toLong().coerceAtLeast(12))
+            }
+            if (!dogrulandi) {
+                gecis = al.map { it.sinir }
+                gecisOncesiSayi = sayac
+                return Adim.Coklu(dokunuslar, sonraBekle = u(120))
+            }
+            // Doğrulandıysa ve ekrandakilerin hepsi alındıysa beklemeden kaydır.
+            val kaydirilabilir = al.all { anahtar(it).startsWith("a:") }
+            val kaydir = if (kaydirilabilir && l != null && istenen < partiHedef && al.size == adaylar.size && kaydirma < KAYDIRMA_SINIRI) {
+                kaydirma++
+                kaydirildi()
+                Adim.Kaydir(l.no, l.sinir, 0)
+            } else null
+            return Adim.Coklu(dokunuslar, sonraBekle = u(if (kaydir != null) KAYDIRMA_SONRASI else 80), kaydir = kaydir)
+        }
+
+        // 4) Ekranda seçilecek kare yok. Dokunulup henüz ☑ görünmeyen kare varsa kaydırmadan önce
+        // kısa süre bekle: kaydırınca yer anahtarı silinir ve o kareye yeniden dokunulabilirdi.
+        val bekleyenKare = ogeler.any { !e.seciliMi(it) && anahtar(it) in dokunulanlar && anahtar(it).startsWith("b:") }
+        if (bekleyenKare && bekleme < UZLASMA_OKUMA) {
+            bekleme++
+            return Adim.Bekle(u(120), tazeOku = bekleme >= 2)
+        }
+        if (dogrulandi && sayac != null && sayac < istenen && bekleme < UZLASMA_OKUMA) {
+            bekleme++
+            return Adim.Bekle(u(120), tazeOku = bekleme >= 2)
+        }
+        if (dogrulandi && sayac != null && sayac < istenen) {
+            istenen = sayac
+            partiSorunu = true
+            uyum.kacanDokunus()
+        }
+        if (l != null && ogeler.isNotEmpty() && bosKaydirma < 2 && kaydirma < KAYDIRMA_SINIRI) {
+            kaydirma++
+            bosKaydirma++
+            bekleme = 0
+            kaydirildi()
+            return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
+        }
+        if (bilinen > 0 && dogrulandi) return onaylaGec(e, sayac)
+        if (ogeler.isEmpty()) {
+            bekleme++
+            if (bekleme < 6) return Adim.Bekle(u(500), tazeOku = true)
+            return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur)) else dur(DurmaNedeni.LISTE_BOS)
+        }
+        return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilecek öğe bulunamadı.")
+    }
+
+    private fun onayla(e: EkranAnalizi): Adim {
+        if (!e.secimModu(tur)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onaydan önce seçim modu kapandı.")
+        val b = e.eylemButonu(tur)
+        if (b == null || !e.eylemEtkin(b)) {
+            bekleme++
+            if (bekleme < 10) return Adim.Bekle(u(150), tazeOku = bekleme >= 2)
+            if (deneme && b != null) {
+                rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = false)
+                faz = Faz.DENEME_CIKIS
+                val iptal = e.iptalButonu
+                return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
+            }
+            return dur(DurmaNedeni.ARAYUZ_TANINMADI, if (b == null) "Silme düğmesi bulunamadı." else "Silme düğmesi pasif kaldı; seçim tutmadı.")
+        }
+        val n = e.eylemSayisi(tur) ?: secilen
+        if (deneme) {
+            rapor = rapor.copy(eylemButonuBulundu = true, eylemEtkin = true, eylemSayisi = e.eylemSayisi(tur))
+            faz = Faz.DENEME_CIKIS
+            val iptal = e.iptalButonu
+            return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
+        }
+        sonSayi = n.coerceAtLeast(1)
+        eylemSinir = b.sinir
+        eylemHedefSinir = e.tiklanabilirAta(b).sinir
+        eylemOnceSayi = e.eylemButonlari(tur).size
+        faz = Faz.ONAY_BEKLE
+        bekleme = 0
+        return dokun(e, b, u(250))
+    }
+
+    private fun onayBekle(e: EkranAnalizi): Adim {
+        val hepsi = e.eylemButonlari(tur)
+        val es = eylemSinir
+        val hs = eylemHedefSinir
+        // İlk bastığımız alt çubuk düğmesi olmayanlar: onay penceresindeki düğme.
+        val adaylar = hepsi.filter { c ->
+            (es == null || !c.sinir.icerir(es.ortaX, es.ortaY)) && (hs == null || !hs.icerir(c.sinir.ortaX, c.sinir.ortaY))
+        }
+        val onay = adaylar.lastOrNull() ?: if (hepsi.size > eylemOnceSayi) hepsi.last() else null
+        if (onay != null) {
+            faz = Faz.SILINIYOR
+            bekleme = 0
+            return dokun(e, onay, u(400))
+        }
+        bekleme++
+        if (!e.secimModu(tur)) {
+            // Onay penceresi çıkmadan silindi.
+            faz = Faz.SILINIYOR
+            return Adim.Bekle(u(500))
+        }
+        if (bekleme >= 16) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresi bulunamadı.")
+        return Adim.Bekle(u(200), tazeOku = bekleme >= 3)
+    }
+
+    private fun siliniyor(e: EkranAnalizi): Adim {
+        if (e.hataVar) {
+            // Silme sonrası hata: sayma, baştan dene.
+            hataSayac++
+            faz = Faz.BASLA
+            if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
+            uyum.instagramYavas()
+            hataAdimi = true
+            val ok = e.tamamButonu
+            val b = uyum.dinlenmeMs(5_000L * hataSayac)
+            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+        }
+        val b = e.eylemButonu(tur)
+        // Instagram 459: silmeden sonra seçim modu açık kalabilir; düğme yazısında sayı yok, seçim boşalınca pasifleşir.
+        val bitti = !e.secimModu(tur) || b == null || e.eylemSayisi(tur) == 0 || !e.eylemEtkin(b)
+        if (!bitti) {
+            bekleme++
+            if (bekleme >= 40) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")
+            return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
+        }
+        // Instagram silmeyi geç bitirdiyse sonraki dinlenmeyi uzat; sorunsuz partide eski hâline dön.
+        if (bekleme >= YAVAS_SILME) uyum.instagramYavas() else if (!partiSorunu) uyum.temizParti()
+        silinen += sonSayi
+        partiSayisi++
+        hataSayac = 0
+        partiSilindi(sonSayi)
+        faz = Faz.BASLA
+        if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
+        dinlenmeAdimi = true
+        return Adim.Bekle(uyum.dinlenmeMs(ara))
+    }
+
+    companion object {
+        /** Denemede en fazla bu kadar öğe seçilip bırakılır (bir kaydırmayı da dener). */
+        const val DENEME_HEDEF = 20
+        /** İlk geçişten sonra seçimi doğrulamak için en fazla bu kadar yeniden okunur. */
+        const val GECIS_OKUMA = 6
+        /** Sayaç dokunulandan bu kadar geride kalınca kısa süre beklenip uzlaşılır. */
+        const val GERIDE_SINIR = 30
+        /** Uzlaşmada sayacın yetişmesi için en fazla bu kadar yeniden okunur. */
+        const val UZLASMA_OKUMA = 8
+        /** Kaydırma hareketi bittikten sonra liste otursun diye beklenen süre. */
+        const val KAYDIRMA_SONRASI = 120L
+        /** Bir partide en fazla bu kadar kaydırılır. */
+        const val KAYDIRMA_SINIRI = 80
+        /** Silmenin bitmesi bu kadar okumadan (~3 sn) uzun sürerse Instagram yavaş sayılır. */
+        const val YAVAS_SILME = 12
+    }
+}
