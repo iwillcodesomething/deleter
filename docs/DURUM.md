@@ -1,5 +1,8 @@
 # Durum
 
+## 2026-12-20 — kalıcı imza
+- `KEYSTORE_PAROLA` secret'ı eklendi. Bu dal derlemesi kalıcı anahtarı üretip şifreli olarak `imza/deleter.keystore.enc` dosyasına koyar; bundan sonraki bütün sürümler aynı anahtarla imzalanır. Geçici imzalı sürümden geçerken eski uygulama bir kez kaldırılır.
+
 ## 2026-12-19 — süre dökümü, uyarlanır bekleme, README
 - Her çalışmada aşama aşama süre ölçülüyor (okuma, Seç, dokunma, kaydırma, seçimin yansıması, onay, Instagram'ın silmesi, dinlenme); panel parti sürelerini, Tanı raporu dökümün tamamını gösteriyor. Ayrıntı: [PROFIL.md](PROFIL.md).
 - Parmak dokunuşları arası 18–24 ms'den 12–16 ms'ye indi.
