@@ -39,6 +39,7 @@ enum class DurmaNedeni(val mesaj: String) {
     ARAYUZ_TANINMADI("Instagram ekranını tanıyamadım. \"Tanı\" ile rapor gönderirsen düzeltirim."),
     EKRANDAN_CIKILDI("Instagram ekranından çıkıldı. Durdum."),
     KULLANICI("Durduruldu."),
+    KALICI_KAPALI("Gönderileri kalıcı silme kapalı. Önce arşivle; kalıcı silmek için Deleter'da ayrıca onay vermen gerekir."),
 }
 
 /** Deneme modunun ne bulduğu: gerçek silme öncesi her adımın telefonda çalıştığını gösterir. */
@@ -108,6 +109,11 @@ class Motor(
     val partiBoyutu: Int = 100,
     /** Önceki çalışmada erişilebilirlik tıklaması işe yaramadıysa false: doğrudan parmakla başlanır. */
     tiklamaIlk: Boolean = true,
+    /**
+     * Kalıcı silme (gönderiler) için kullanıcının ayrıca verdiği onay. Yoksa kalıcı türde hiçbir şeye
+     * dokunulmadan durulur (deneme hariç).
+     */
+    private val kaliciOnay: Boolean = false,
     private val rastgele: Random = Random.Default,
     /** Bir parti silindiğinde (adet) çağrılır; kayıt için. */
     private val partiSilindi: (Int) -> Unit = {},
@@ -200,6 +206,7 @@ class Motor(
     private fun u(ms: Long): Long = uyum.ekranMs(ms)
 
     private fun adimIc(e: EkranAnalizi): Adim {
+        if (tur.kalici && !deneme && !kaliciOnay) return dur(DurmaNedeni.KALICI_KAPALI)
         if (e.engelVar) return dur(DurmaNedeni.ENGEL)
         if (tur.tumunuTemizle) return temizle(e)
         if (tur.satirEylemi) return satir(e)
@@ -230,7 +237,7 @@ class Motor(
         if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         if (!ilkKontrol) {
             val t = e.turTahmini()
-            if (t != tur && !e.secimModu(tur)) return dur(DurmaNedeni.YANLIS_EKRAN)
+            if (t != tur.ekran && !e.secimModu(tur)) return dur(DurmaNedeni.YANLIS_EKRAN)
             ilkKontrol = true
         }
         partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
@@ -539,7 +546,7 @@ class Motor(
         when (satirAsama) {
             0 -> {
                 if (!ilkKontrol) {
-                    if (e.turTahmini() != tur) return dur(DurmaNedeni.YANLIS_EKRAN)
+                    if (e.turTahmini() != tur.ekran) return dur(DurmaNedeni.YANLIS_EKRAN)
                     ilkKontrol = true
                 }
                 val dugmeler = e.listedeBul(tur.eylem).filter { e.dokunmaNoktasi(it) != null }
@@ -621,7 +628,7 @@ class Motor(
         when (temizleAsama) {
             0 -> {
                 if (!ilkKontrol) {
-                    if (e.turTahmini() != tur) return dur(DurmaNedeni.YANLIS_EKRAN)
+                    if (e.turTahmini() != tur.ekran) return dur(DurmaNedeni.YANLIS_EKRAN)
                     ilkKontrol = true
                 }
                 val ogeSayisi = e.ogeler().size

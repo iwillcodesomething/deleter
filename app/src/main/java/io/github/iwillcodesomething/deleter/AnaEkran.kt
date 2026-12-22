@@ -1,6 +1,7 @@
 package io.github.iwillcodesomething.deleter
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Typeface
@@ -121,6 +122,28 @@ class AnaEkran : Activity() {
             text = "Deneysel türlerde silmeye izin ver"
             isChecked = kayit.deneysel
             setOnCheckedChangeListener { _, acik -> kayit.deneysel = acik }
+        })
+
+        kok.addView(baslik("Gönderiler"))
+        kok.addView(yazi("Gönderiler (Hareketlerin > Fotoğraflar ve videolar > Gönderiler) varsayılan olarak ARŞİVLENİR: senden başkası göremez, istediğinde geri alırsın. Kalıcı silme geri alınamaz ve varsayılan kapalıdır."))
+        kok.addView(CheckBox(this).apply {
+            text = "Gönderileri kalıcı silmeye izin ver (geri alınamaz)"
+            isChecked = kayit.kaliciSilme
+            setOnCheckedChangeListener { kutu, acik ->
+                if (!acik) {
+                    kayit.kaliciSilme = false
+                    return@setOnCheckedChangeListener
+                }
+                if (kayit.kaliciSilme) return@setOnCheckedChangeListener
+                // İkinci adım: açık onay penceresi. Panelde Sil'e iki kez basmak üçüncü adımdır.
+                AlertDialog.Builder(this@AnaEkran)
+                    .setTitle("Kalıcı silme")
+                    .setMessage("Gönderiler arşivlenmek yerine kalıcı olarak silinecek. Bu geri alınamaz. Emin misin?")
+                    .setPositiveButton("Evet, kalıcı sil") { _, _ -> kayit.kaliciSilme = true }
+                    .setNegativeButton("Vazgeç") { _, _ -> kutu.isChecked = false }
+                    .setOnCancelListener { kutu.isChecked = false }
+                    .show()
+            }
         })
 
         kok.addView(baslik("İlerleme"))

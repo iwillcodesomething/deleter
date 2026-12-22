@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V2.2 Gönderiler: önce arşiv (dal `claude/v2-2-arsiv`)
+- Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir.
+- Kalıcı silme ayrı bir tür; varsayılan kapalı. Açmak için: (1) Deleter'da "Gönderileri kalıcı silmeye izin ver" kutusu, (2) açılan onay penceresinde "Evet, kalıcı sil", (3) panelde Sil'e iki kez basmak. Onay yoksa motor hiçbir şeye dokunmadan durur (testli).
+- Deneysel: ekran telefonda doğrulanmadı.
+- 63 test geçiyor (6 yeni).
+
 ## 2026-12-22 — V2.1 Kaydedilenler ve takipten çıkma (dal `claude/v2-1-kaydedilen-takip`)
 - **Kaydedilenler:** seç > "Kaydedilenlerden kaldır" > onayla (Profil > ☰ > Kaydedilenler > Tüm gönderiler).
 - **Takip edilenler:** seçim yok; satırdaki "Takiptesin"e tek tek basılır, onay penceresi çıkarsa "Takibi bırak" ile onaylanır, düğme "Takip et"e dönünce sayılır. Her hesaptan sonra dinlenme (Temkinli 6–12 sn), ayrı günlük sınır (Temkinli 50, Normal 100, Hızlı 150). Üç hesapta art arda onaylanmazsa durur.

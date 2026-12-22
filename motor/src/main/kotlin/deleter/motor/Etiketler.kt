@@ -45,6 +45,7 @@ object Etiketler {
     val SIL = kume("Delete", "Sil", "Yorumları sil", "Yorumu sil", "Delete comments", "Delete comment")
     val ETIKET_KALDIR = kume("Remove tags", "Remove tag", "Remove", "Etiketleri kaldır", "Etiketi kaldır", "Kaldır")
     val KAYDEDILENDEN_KALDIR = kume("Remove from saved", "Unsave", "Kaydedilenlerden kaldır", "Kaydedilenden kaldır", "Kaydetmeyi kaldır")
+    val ARSIVLE = kume("Archive", "Arşivle", "Arşive taşı", "Arşivle (gizle)")
     val KAYDEDILEN_EK_BASLIK = kume("All posts", "Tüm gönderiler")
     /** Takip listesindeki satır düğmesi. */
     val TAKIPTESIN = kume("Following", "Takiptesin", "Takip ediliyor")
@@ -80,7 +81,7 @@ object Etiketler {
     ).map { Metin.normal(it) }
 
     /** Tanı raporunda maskelenmeden bırakılan bilinen yazılar. */
-    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + KAYDEDILENDEN_KALDIR +
+    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + KAYDEDILENDEN_KALDIR + ARSIVLE +
         KAYDEDILEN_EK_BASLIK + TAKIPTESIN + TAKIBI_BIRAK + TAKIP_ET + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
         kume("Your activity", "Hareketlerin", "Interactions", "Etkileşimler", "Select all", "Tümünü seç") +
         EkranTuru.TUM_BASLIKLAR

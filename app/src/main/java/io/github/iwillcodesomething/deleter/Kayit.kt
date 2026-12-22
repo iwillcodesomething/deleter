@@ -64,6 +64,13 @@ class Kayit(baglam: Context) {
             p.edit().putBoolean("deneysel", v).apply()
         }
 
+    /** Gönderileri kalıcı silmeye izin (varsayılan kapalı; açarken ayrıca onay istenir). */
+    var kaliciSilme: Boolean
+        get() = p.getBoolean("kaliciSilme", false)
+        set(v) {
+            p.edit().putBoolean("kaliciSilme", v).apply()
+        }
+
     /** Son çalışmanın aşama aşama süre dökümü (tanı raporu için). */
     var sonProfil: String
         get() = p.getString("sonProfil", "") ?: ""

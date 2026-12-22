@@ -20,6 +20,7 @@ import deleter.motor.EkranAnalizi
 import deleter.motor.Motor
 import deleter.motor.Tani
 import deleter.motor.TaniPaketi
+import deleter.motor.Tur
 import deleter.motor.UiDugum
 import deleter.motor.ZamanProfili
 import java.io.File
@@ -236,11 +237,13 @@ class TemizlikServisi : AccessibilityService() {
             mesaj("Instagram ekranı okunamadı.")
             return
         }
-        val tur = EkranAnalizi(kok, panel.bolge()).turTahmini()
-        if (tur == null) {
+        val bulunan = EkranAnalizi(kok, panel.bolge()).turTahmini()
+        if (bulunan == null) {
             mesaj(DurmaNedeni.YANLIS_EKRAN.mesaj)
             return
         }
+        // Gönderiler ekranında varsayılan arşivlemek; kalıcı silme yalnızca kullanıcı ayrıca onayladıysa.
+        val tur = if (bulunan == Tur.GONDERI_ARSIV && kayit.kaliciSilme) Tur.GONDERI_SIL else bulunan
         if (!deneme && !tur.dogrulandi && !kayit.deneysel) {
             mesaj("${tur.trBaslik} ekranı telefonda henüz doğrulanmadı. Dene güvenle çalışır; silmek için Deleter uygulamasında \"Deneysel türlerde silmeye izin ver\"i aç.")
             return
@@ -258,7 +261,7 @@ class TemizlikServisi : AccessibilityService() {
         partiBas = System.currentTimeMillis()
         oncekiParti = 0
         oncekiSilinen = 0
-        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
+        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama, kaliciOnay = kayit.kaliciSilme) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
         calisiyor = true
