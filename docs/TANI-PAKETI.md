@@ -47,3 +47,13 @@ Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket**.
 4. **Beğeniler** sekmesi
 5. Bir gönderinin "…" menüsü açıkken (Sil seçeneği görünürken), hiçbir şeye basmadan
 6. **Ayarlar ve gizlilik**
+
+## Facebook (V4.3)
+Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket**.
+1. Profil > ⋯ > **Etkinlik günlüğü**
+2. Etkinlik günlüğü > **Yorumlar ve ifadeler** (ya da Etkileşimler)
+3. Yorumlar ve ifadeler > **Yorumlar**
+4. Yorumlar ve ifadeler > **Beğeniler ve ifadeler**
+5. Profil > ⋯ > **Gönderileri yönet**
+6. Etkinlik günlüğü > **Arşiv**
+7. Etkinlik günlüğü > **Çöp kutusu**

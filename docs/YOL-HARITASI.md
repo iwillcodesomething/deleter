@@ -23,6 +23,9 @@ Süreler kaba tahmindir (geliştirme süresi; telefonda deneme ve düzeltme turl
 
 Kabul ölçütü: en az 50 beğeni ve 20 yorum engelsiz silinmiş; 100'lük parti (onay ve Instagram'ın silmesi dahil) 15 sn'nin altında.
 
+## Durum (22 Aralık 2026)
+V1.1, V2.0–V2.3, V3 ve V4.1–V4.3 kodlandı, testleri geçiyor ve her biri ayrı taslak PR'da (PR #2–#10), ön sürüm APK'larıyla. Telefonda doğrulanmadılar: V2 türleri "deneysel" ayarının arkasında, V4 uygulamalarında silme kapalı. Sıradaki adım Ekrem'in V1 denemesi ve tanı paketleri.
+
 ## V1.1 — Tanı paketi
 Sonraki ekranları güvenle tanımak için gerçek ekran yapılarını toplamak.
 - Panelde **Ekranı kaydet**: yalnızca okur, hiçbir şeye dokunmaz; ekranın türünü tanır, maskeli dökümünü pakete ekler.
