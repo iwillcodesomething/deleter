@@ -65,6 +65,13 @@ class Kayit(baglam: Context) {
             p.edit().putBoolean("deneysel", v).apply()
         }
 
+    /** V3: engel ya da günlük sınırdan sonra "devam edebilirsin" bildirimi. Varsayılan kapalı. */
+    var hatirlat: Boolean
+        get() = p.getBoolean("hatirlat", false)
+        set(v) {
+            p.edit().putBoolean("hatirlat", v).apply()
+        }
+
     /** V2.3: paneldeki "Git" düğmesinin gideceği ekran. */
     var hedef: EkranTuru
         get() = EkranTuru.values().firstOrNull { it.name == p.getString("hedef", null) } ?: EkranTuru.BEGENILER

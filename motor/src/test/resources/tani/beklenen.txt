@@ -1,0 +1,4 @@
+# Regresyon seti: her gerçek tanı dökümü ve beklenen ekran türü (EkranTuru adı).
+# Yeni bir döküm eklenince buraya da satırı eklenmeli; test eksik satırı yakalar.
+ig459-begeniler-secim.txt: BEGENILER
+ig459-begeniler-3-secili.txt: BEGENILER
