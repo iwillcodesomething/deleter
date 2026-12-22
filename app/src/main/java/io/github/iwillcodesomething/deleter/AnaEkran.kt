@@ -87,7 +87,7 @@ class AnaEkran : Activity() {
         for ((i, h) in HizAyari.HEPSI.withIndex()) {
             val r = RadioButton(this).apply {
                 id = 1000 + i
-                text = "${h.baslik}: partiler arası ${h.partiArasiMinMs / 1000}–${h.partiArasiMaxMs / 1000} sn, günde en fazla ${h.gunlukSinir}"
+                text = "${h.baslik}: partiler arası ${h.partiArasiMinMs / 1000}–${h.partiArasiMaxMs / 1000} sn, günde en fazla ${h.gunlukSinir}; takipten çıkma hesap başına ${h.takipArasiMinMs / 1000}–${h.takipArasiMaxMs / 1000} sn, günde en fazla ${h.takipGunluk}"
                 isChecked = kayit.hiz == h
                 setOnClickListener {
                     kayit.hiz = h
@@ -116,7 +116,7 @@ class AnaEkran : Activity() {
         kok.addView(partiGrubu)
 
         kok.addView(baslik("Deneysel türler"))
-        kok.addView(yazi("Hikâye yanıtları, değerlendirmeler, etiketler, çıkartma yanıtları ve son aramalar ekranları telefonda henüz doğrulanmadı. Bu ekranlarda Dene her zaman çalışır ve hiçbir şey silmez. Sil yalnızca aşağıdaki kutu açıksa çalışır."))
+        kok.addView(yazi("Hikâye yanıtları, değerlendirmeler, etiketler, çıkartma yanıtları, son aramalar, kaydedilenler ve takip edilenler ekranları telefonda henüz doğrulanmadı. Takipten çıkma hesaplar arasında bekler ve kendi düşük günlük sınırı vardır. Bu ekranlarda Dene her zaman çalışır ve hiçbir şey silmez. Sil yalnızca aşağıdaki kutu açıksa çalışır."))
         kok.addView(CheckBox(this).apply {
             text = "Deneysel türlerde silmeye izin ver"
             isChecked = kayit.deneysel
@@ -170,6 +170,7 @@ class AnaEkran : Activity() {
         ilerlemeYazi.text = buildString {
             append("Silinen beğeni: ${i.begeniToplam}\nSilinen yorum: ${i.yorumToplam}\n")
             if (i.digerToplam > 0) append("Silinen diğer (V2): ${i.digerToplam}\n")
+            if (i.takipToplam > 0) append("Takipten çıkılan: ${i.takipToplam}\n")
             append("Bugün: $bugunSayi / ${hiz.gunlukSinir}\n")
             append("(Sayılar Deleter'ın saydığıdır, Instagram'ın onayı değildir.)")
             if (i.sonDurum.isNotBlank()) append("\n\nSon durum: ").append(i.sonDurum)

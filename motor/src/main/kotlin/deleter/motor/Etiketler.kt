@@ -44,6 +44,12 @@ object Etiketler {
     )
     val SIL = kume("Delete", "Sil", "Yorumları sil", "Yorumu sil", "Delete comments", "Delete comment")
     val ETIKET_KALDIR = kume("Remove tags", "Remove tag", "Remove", "Etiketleri kaldır", "Etiketi kaldır", "Kaldır")
+    val KAYDEDILENDEN_KALDIR = kume("Remove from saved", "Unsave", "Kaydedilenlerden kaldır", "Kaydedilenden kaldır", "Kaydetmeyi kaldır")
+    val KAYDEDILEN_EK_BASLIK = kume("All posts", "Tüm gönderiler")
+    /** Takip listesindeki satır düğmesi. */
+    val TAKIPTESIN = kume("Following", "Takiptesin", "Takip ediliyor")
+    val TAKIBI_BIRAK = kume("Unfollow", "Takibi bırak", "Takibi Bırak", "Takipten çık")
+    val TAKIP_ET = kume("Follow", "Takip et", "Follow back", "Geri takip et")
     val TUMUNU_TEMIZLE = kume("Clear all", "Tümünü temizle", "Tümünü Temizle", "Hepsini temizle", "Clear search history", "Arama geçmişini temizle")
     val IPTAL = kume("Cancel", "İptal", "Vazgeç", "Done", "Bitti", "Kapat", "Close")
     val TAMAM = kume("OK", "Tamam", "Anladım", "Got it", "Dismiss")
@@ -74,7 +80,8 @@ object Etiketler {
     ).map { Metin.normal(it) }
 
     /** Tanı raporunda maskelenmeden bırakılan bilinen yazılar. */
-    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
+    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + KAYDEDILENDEN_KALDIR +
+        KAYDEDILEN_EK_BASLIK + TAKIPTESIN + TAKIBI_BIRAK + TAKIP_ET + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
         kume("Your activity", "Hareketlerin", "Interactions", "Etkileşimler", "Select all", "Tümünü seç") +
         EkranTuru.TUM_BASLIKLAR
 
