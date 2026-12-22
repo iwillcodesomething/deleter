@@ -1,6 +1,7 @@
 package io.github.iwillcodesomething.deleter
 
 import android.content.Context
+import deleter.motor.EkranTuru
 import deleter.motor.HizAyari
 import deleter.motor.Ilerleme
 import java.text.SimpleDateFormat
@@ -62,6 +63,13 @@ class Kayit(baglam: Context) {
         get() = p.getBoolean("deneysel", false)
         set(v) {
             p.edit().putBoolean("deneysel", v).apply()
+        }
+
+    /** V2.3: paneldeki "Git" düğmesinin gideceği ekran. */
+    var hedef: EkranTuru
+        get() = EkranTuru.values().firstOrNull { it.name == p.getString("hedef", null) } ?: EkranTuru.BEGENILER
+        set(v) {
+            p.edit().putString("hedef", v.name).apply()
         }
 
     /** Gönderileri kalıcı silmeye izin (varsayılan kapalı; açarken ayrıca onay istenir). */

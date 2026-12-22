@@ -151,6 +151,7 @@ class Panel(private val servis: TemizlikServisi) {
         )
         kok.addView(
             satir(
+                dugme("Git", 0xFF3A6FD8.toInt()) { servis.git() },
                 dugme("Tanı", 0xFF555566.toInt()) { servis.tani() },
                 dugme("Küçült", 0xFF555566.toInt()) {
                     kucuk = true
