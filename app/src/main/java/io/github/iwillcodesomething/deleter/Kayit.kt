@@ -18,6 +18,7 @@ class Kayit(baglam: Context) {
         gunSayi = p.getInt("gunSayi", 0),
         sonEngel = p.getLong("sonEngel", 0L),
         sonDurum = p.getString("sonDurum", "") ?: "",
+        digerToplam = p.getInt("diger", 0),
     )
 
     fun yaz(i: Ilerleme) {
@@ -28,6 +29,7 @@ class Kayit(baglam: Context) {
             .putInt("gunSayi", i.gunSayi)
             .putLong("sonEngel", i.sonEngel)
             .putString("sonDurum", i.sonDurum)
+            .putInt("diger", i.digerToplam)
             .apply()
     }
 
@@ -49,6 +51,13 @@ class Kayit(baglam: Context) {
         get() = p.getBoolean("tiklama", true)
         set(v) {
             p.edit().putBoolean("tiklama", v).apply()
+        }
+
+    /** Telefonda doğrulanmamış (V2) türlerde Sil'e izin var mı. Varsayılan kapalı. */
+    var deneysel: Boolean
+        get() = p.getBoolean("deneysel", false)
+        set(v) {
+            p.edit().putBoolean("deneysel", v).apply()
         }
 
     /** Son çalışmanın aşama aşama süre dökümü (tanı raporu için). */

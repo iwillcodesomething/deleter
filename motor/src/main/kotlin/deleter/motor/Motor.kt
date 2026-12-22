@@ -51,7 +51,7 @@ data class DenemeRaporu(
     val eylemEtkin: Boolean = false,
     val eylemSayisi: Int? = null,
 ) {
-    fun ozet(tur: Tur): String = buildString {
+    fun ozet(tur: Tur): String = if (tur.tumunuTemizle) temizleOzeti(tur) else buildString {
         append(if (secButonuBulundu) "✓ Seç düğmesi" else "✗ Seç düğmesi yok")
         append(if (secimModuAcildi) "\n✓ Seçim modu açıldı" else "\n✗ Seçim modu açılmadı")
         append("\n• İlk ekranda $ekrandakiOge öğe vardı, $dokunulan öğe seçildi")
@@ -68,7 +68,19 @@ data class DenemeRaporu(
         }
     }
 
-    val basarili: Boolean get() = secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
+    private fun temizleOzeti(tur: Tur): String = buildString {
+        append("• Listede $ekrandakiOge öğe görünüyor")
+        if (eylemButonuBulundu) {
+            append(if (eylemEtkin) "\n✓ \"${tur.trEylem}\" düğmesi bulundu" else "\n✗ \"${tur.trEylem}\" düğmesi pasif")
+            if (eylemEtkin) append("\nGerçek modda bu listenin tamamı tek dokunuşla temizlenirdi.")
+        } else {
+            append("\n✗ \"${tur.trEylem}\" düğmesi bulunamadı")
+        }
+    }
+
+    val basarili: Boolean
+        get() = if (secButonuBulundu || secimModuAcildi) secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
+        else eylemButonuBulundu && eylemEtkin
 }
 
 /**
@@ -183,6 +195,7 @@ class Motor(
 
     private fun adimIc(e: EkranAnalizi): Adim {
         if (e.engelVar) return dur(DurmaNedeni.ENGEL)
+        if (tur.tumunuTemizle) return temizle(e)
         if (e.hataVar && faz != Faz.SILINIYOR) {
             hataSayac++
             if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
@@ -494,6 +507,78 @@ class Motor(
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
         dinlenmeAdimi = true
         return Adim.Bekle(uyum.dinlenmeMs(ara))
+    }
+
+    // ---- "Tümünü temizle" ekranları (Son aramalar) ----
+
+    private var temizleAsama = 0
+
+    /**
+     * Seçim yok: tek "Tümünü temizle" düğmesine basılır, aynı yazılı onay düğmesi görülünce onaylanır,
+     * liste boşalınca biter. Denemede yalnızca düğme aranır, hiçbir şeye dokunulmaz.
+     */
+    private fun temizle(e: EkranAnalizi): Adim {
+        if (e.hataVar) return dur(DurmaNedeni.HATA_TEKRAR)
+        when (temizleAsama) {
+            0 -> {
+                if (!ilkKontrol) {
+                    if (e.turTahmini() != tur) return dur(DurmaNedeni.YANLIS_EKRAN)
+                    ilkKontrol = true
+                }
+                val ogeSayisi = e.ogeler().size
+                val b = e.eylemButonu(tur)
+                if (b == null) {
+                    if (ogeSayisi == 0) return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur)) else dur(DurmaNedeni.LISTE_BOS)
+                    bekleme++
+                    if (bekleme < 6) return Adim.Bekle(u(300), tazeOku = bekleme >= 2)
+                    rapor = rapor.copy(ekrandakiOge = ogeSayisi)
+                    return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+                    else dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi bulunamadı.")
+                }
+                rapor = rapor.copy(ekrandakiOge = ogeSayisi, eylemButonuBulundu = true, eylemEtkin = e.eylemEtkin(b))
+                if (deneme) return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+                if (!e.eylemEtkin(b)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi pasif.")
+                if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+                sonSayi = ogeSayisi.coerceAtLeast(1)
+                eylemSinir = b.sinir
+                eylemHedefSinir = e.tiklanabilirAta(b).sinir
+                eylemOnceSayi = e.eylemButonlari(tur).size
+                temizleAsama = 1
+                bekleme = 0
+                return dokun(e, b, u(300))
+            }
+            1 -> {
+                val es = eylemSinir
+                val hs = eylemHedefSinir
+                val hepsi = e.eylemButonlari(tur)
+                val onay = hepsi.filter { c ->
+                    (es == null || !c.sinir.icerir(es.ortaX, es.ortaY)) && (hs == null || !hs.icerir(c.sinir.ortaX, c.sinir.ortaY))
+                }.lastOrNull() ?: if (hepsi.size > eylemOnceSayi) hepsi.last() else null
+                if (onay != null) {
+                    temizleAsama = 2
+                    bekleme = 0
+                    return dokun(e, onay, u(400))
+                }
+                if (e.ogeler().isEmpty()) {
+                    temizleAsama = 2
+                    return Adim.Bekle(u(200))
+                }
+                bekleme++
+                if (bekleme >= 16) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresi bulunamadı.")
+                return Adim.Bekle(u(200), tazeOku = bekleme >= 3)
+            }
+            else -> {
+                if (e.ogeler().isNotEmpty() && e.eylemButonu(tur) != null) {
+                    bekleme++
+                    if (bekleme >= 20) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Liste temizlenmedi.")
+                    return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
+                }
+                silinen += sonSayi
+                partiSayisi++
+                partiSilindi(sonSayi)
+                return dur(DurmaNedeni.LISTE_BOS)
+            }
+        }
     }
 
     companion object {
