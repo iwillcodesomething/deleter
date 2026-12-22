@@ -4,6 +4,8 @@
     <!-- İnternet izni yok: uygulama hiçbir sunucuya bağlanmaz. -->
     <!-- V3: kullanıcı açarsa "devam edebilirsin" hatırlatması için. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Hatırlatma açıksa, telefon yeniden başlayınca silinen alarmı yeniden kurmak için. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <package android:name="com.instagram.android" />
@@ -31,7 +33,12 @@
 
         <receiver
             android:name=".HatirlatmaAlici"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Tanı paketini paylaşmak için; dışa kapalı, yalnızca geçici okuma izniyle. -->
         <provider

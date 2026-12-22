@@ -66,4 +66,12 @@ class V3Test {
             assertEquals(tur, EkranTanima.tur(TaniOkuyucu.oku(TaniOkuyucu.kaynak(ad))), ad)
         }
     }
+
+    @Test
+    fun `telefon yeniden baslayinca hatirlatma kaybolmaz`() {
+        assertEquals(Hatirlatma.Acilis.YENIDEN_KUR, Hatirlatma.acilista(true, 2_000, 1_000))
+        assertEquals(Hatirlatma.Acilis.SIMDI_GOSTER, Hatirlatma.acilista(true, 1_000, 2_000))
+        assertEquals(Hatirlatma.Acilis.YOK, Hatirlatma.acilista(false, 2_000, 1_000))
+        assertEquals(Hatirlatma.Acilis.YOK, Hatirlatma.acilista(true, 0, 1_000))
+    }
 }

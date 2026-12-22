@@ -38,7 +38,7 @@ data class Ilerleme(
      * "Toplamları sıfırla": yalnızca toplamlar sıfırlanır. Bugünkü sayı ve son işlem engeli kalır;
      * yoksa sıfırlamak günlük sınırı ve 24 saatlik engel beklemesini atlatırdı.
      */
-    fun toplamlariSifirla(): Ilerleme = copy(begeniToplam = 0, yorumToplam = 0, sonDurum = "")
+    fun toplamlariSifirla(): Ilerleme = copy(begeniToplam = 0, yorumToplam = 0, digerToplam = 0, takipToplam = 0, sonDurum = "")
 
     fun gunlukKalan(hiz: HizAyari, bugun: String): Int = (hiz.gunlukSinir - gunuGuncelle(bugun).gunSayi).coerceAtLeast(0)
 

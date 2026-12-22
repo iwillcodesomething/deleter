@@ -230,6 +230,8 @@ class AnaEkran : Activity() {
             if (i.digerToplam > 0) append("Silinen diğer (V2): ${i.digerToplam}\n")
             if (i.takipToplam > 0) append("Takipten çıkılan: ${i.takipToplam}\n")
             append("Bugün: $bugunSayi / ${hiz.gunlukSinir}\n")
+            val takipBugun = i.gunuGuncelle(bugun).takipGun
+            if (takipBugun > 0) append("Bugün takipten çıkılan: $takipBugun / ${hiz.takipGunluk}\n")
             append("(Sayılar Deleter'ın saydığıdır, Instagram'ın onayı değildir.)")
             if (i.sonDurum.isNotBlank()) append("\n\nSon durum: ").append(i.sonDurum)
         }
