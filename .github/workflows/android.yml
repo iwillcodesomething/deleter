@@ -45,6 +45,11 @@ jobs:
           KEYSTORE_PAROLA: ${{ secrets.KEYSTORE_PAROLA }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
+      - name: Lint (yalnızca rapor)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: ./gradlew --no-daemon :app:lintRelease
+
       - name: Test raporlarını sakla
         if: always()
         run: |
