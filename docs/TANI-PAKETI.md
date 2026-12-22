@@ -25,3 +25,16 @@ Bir ekran sende yoksa ya da başka adla duruyorsa atla, yerine en yakınını ka
 4. Gönderdikten sonra paketi silmek için **Paket**'e basılı tut.
 
 Yaklaşık süre: 5 dakika.
+
+## TikTok (V4.1)
+Deleter paneli TikTok'ta da çıkar. Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket** çalışır.
+1. **Profil** (kendi profilin)
+2. Profil > ❤ sekmesi: **Beğenilen videolar**
+3. Profil > 🔖 sekmesi: **Favoriler**
+4. Profil > ⇄ sekmesi: **Yeniden paylaşımlar**
+5. ☰ > **Ayarlar ve gizlilik**
+6. Ayarlar > **Etkinlik merkezi**
+7. Etkinlik merkezi > **İzleme geçmişi**
+8. Etkinlik merkezi > **Yorum geçmişi**
+
+Sonra **Paket**'e bas ve gönder. Instagram ve TikTok ekranları aynı pakette olabilir; her ekranın hangi uygulamadan geldiği yazılır.

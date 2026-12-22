@@ -24,6 +24,7 @@ import deleter.motor.Tani
 import deleter.motor.TaniPaketi
 import deleter.motor.Tur
 import deleter.motor.UiDugum
+import deleter.motor.Uygulama
 import deleter.motor.ZamanProfili
 import java.io.File
 import java.text.SimpleDateFormat
@@ -142,16 +143,35 @@ class TemizlikServisi : AccessibilityService() {
         return aktif?.root?.packageName?.toString()
     }
 
+    /** Panelin açık olduğu uygulama (Instagram; V4: TikTok, X, Facebook yalnızca tanı paketi için). */
+    var aktifUygulama: Uygulama = Uygulama.INSTAGRAM
+        private set
+
     private fun ondekiUygulamayiKontrolEt() {
         val paket = ondekiUygulama() ?: return
-        when (paket) {
-            INSTAGRAM -> panel.goster()
-            packageName -> Unit
+        val u = Uygulama.paketten(paket)
+        when {
+            u != null -> {
+                if (calisiyor && u != aktifUygulama) durdur(DurmaNedeni.EKRANDAN_CIKILDI)
+                if (u != aktifUygulama) {
+                    aktifUygulama = u
+                    panel.yenile()
+                }
+                panel.goster()
+            }
+            paket == packageName -> Unit
             else -> {
                 if (calisiyor) durdur(DurmaNedeni.EKRANDAN_CIKILDI)
                 panel.gizle()
             }
         }
+    }
+
+    /** Silme ve gezinme yalnızca doğrulanmış uygulamada; ötekilerde önce tanı paketi. */
+    private fun silmeKapaliysaUyar(): Boolean {
+        if (aktifUygulama.silmeAcik) return false
+        mesaj("${aktifUygulama.ad} için silme henüz kapalı. Önce ekranlarını \"Ekranı kaydet\" ile toplayıp Paket'i gönder; gerçek ekranlara göre açılacak.")
+        return true
     }
 
     // ---- Ekranı okuma ----
@@ -183,7 +203,7 @@ class TemizlikServisi : AccessibilityService() {
         for (w in ws.sortedBy { it.layer }) {
             val kok = w.root ?: continue
             if (Build.VERSION.SDK_INT < 33) kok.refresh()
-            if (kok.packageName?.toString() != INSTAGRAM) continue
+            if (kok.packageName?.toString() !in aktifUygulama.paketler) continue
             cevir(kok, 0, liste)?.let { kokler.add(it) }
         }
         okumaSayisi++
@@ -229,6 +249,7 @@ class TemizlikServisi : AccessibilityService() {
 
     fun baslat(deneme: Boolean) {
         if (calisiyor) return
+        if (silmeKapaliysaUyar()) return
         val ilerleme = kayit.ilerleme()
         if (!deneme && ilerleme.engelBekleniyor(System.currentTimeMillis())) {
             mesaj("Son işlem engelinden bu yana 24 saat geçmedi. Beklemen önerilir. Yine de başlamak istersen Deleter uygulamasından \"Engel uyarısını kaldır\"a bas.")
@@ -288,6 +309,7 @@ class TemizlikServisi : AccessibilityService() {
     /** Ayarlardaki hedef ekrana gider; yalnızca gezinme yazılarına dokunur, hiçbir şey silmez. */
     fun git() {
         if (calisiyor) return
+        if (silmeKapaliysaUyar()) return
         val g = Gezgin(kayit.hedef)
         if (!g.destekleniyor) {
             mesaj("${kayit.hedef.ad} ekranına kendiliğinden gidilemiyor; elle aç.")
@@ -593,10 +615,12 @@ class TemizlikServisi : AccessibilityService() {
 
     // ---- Tanı ----
 
-    private fun igSurumu(): String = try {
-        packageManager.getPackageInfo(INSTAGRAM, 0).versionName ?: "?"
-    } catch (e: Exception) {
-        "?"
+    private fun surum(u: Uygulama): String? = u.paketler.firstNotNullOfOrNull { p ->
+        try {
+            packageManager.getPackageInfo(p, 0).versionName
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun simdi(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
@@ -606,7 +630,7 @@ class TemizlikServisi : AccessibilityService() {
         append("Deleter: ").append(BuildConfig.VERSION_NAME).append('\n')
         append("Telefon: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
             .append(", Android ").append(Build.VERSION.RELEASE).append('\n')
-        append("Instagram: ").append(igSurumu()).append('\n')
+        for (u in Uygulama.values()) surum(u)?.let { append(u.ad).append(": ").append(it).append('\n') }
         append("Tarih: ").append(simdi()).append('\n')
     }
 
@@ -624,7 +648,7 @@ class TemizlikServisi : AccessibilityService() {
             mesaj("Instagram ekranı okunamadı.")
             return
         }
-        val k = paket.ekle(kok, simdi(), panel.bolge())
+        val k = paket.ekle(kok, simdi(), panel.bolge(), aktifUygulama)
         mesaj("Ekran ${k.sira} kaydedildi: ${k.tur.ad}.\nPakette ${paket.kayitlar.size} ekran var. Sıradaki ekranı aç ve yine kaydet; bitince Paket'e bas.")
         panel.yenile()
     }

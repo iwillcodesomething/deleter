@@ -1,11 +1,28 @@
 package deleter.motor
 
 /**
+ * Desteklenen uygulamalar. Instagram dışındakiler V4'te tanı paketiyle başlar: ekranları tanınır,
+ * dökümleri toplanır; silme, gerçek dökümlerle doğrulanana kadar kapalıdır.
+ */
+enum class Uygulama(val ad: String, val paketler: List<String>, val silmeAcik: Boolean) {
+    INSTAGRAM("Instagram", listOf("com.instagram.android"), true),
+    TIKTOK("TikTok", listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"), false),
+    X("X", listOf("com.twitter.android"), false),
+    FACEBOOK("Facebook", listOf("com.facebook.katana"), false),
+    ;
+
+    companion object {
+        fun paketten(paket: String?): Uygulama? = values().firstOrNull { paket in it.paketler }
+        val TUM_PAKETLER: List<String> get() = values().flatMap { it.paketler }
+    }
+}
+
+/**
  * Instagram'ın "Hareketlerin" altındaki ekran türleri. Tanı paketi her kaydedilen ekranı bunlardan
  * birine ayırır; V2'de yeni etkinlik türleri bu dökümlerle açılır.
  * Yazılar telefonda doğrulanmadı (yalnızca Beğeniler doğrulandı); tanı paketleriyle güncellenecek.
  */
-enum class EkranTuru(val ad: String, basliklar: List<String>) {
+enum class EkranTuru(val ad: String, basliklar: List<String>, val uygulama: Uygulama = Uygulama.INSTAGRAM) {
     HAREKETLERIN("Hareketlerin", listOf("Your activity", "Hareketlerin", "Etkinliğin")),
     ETKILESIMLER("Etkileşimler", listOf("Interactions", "Etkileşimler")),
     BEGENILER("Beğeniler", emptyList()),
@@ -20,6 +37,17 @@ enum class EkranTuru(val ad: String, basliklar: List<String>) {
     HIKAYELER("Hikâyeler", listOf("Stories", "Hikayeler", "Hikâyeler", "Story archive", "Hikaye arşivi")),
     KAYDEDILENLER("Kaydedilenler", listOf("Saved", "Kaydedilenler", "Kaydedilen")),
     TAKIP("Takip edilenler", listOf("Following", "Takip edilenler", "Takip ettiklerin")),
+
+    // V4.1 TikTok (telefonda doğrulanmadı)
+    TIKTOK_PROFIL("TikTok profil", listOf("Edit profile", "Profili düzenle"), Uygulama.TIKTOK),
+    TIKTOK_BEGENILER("TikTok beğenilen videolar", listOf("Liked videos", "Beğenilen videolar", "Beğendiğin videolar", "Beğenilenler"), Uygulama.TIKTOK),
+    TIKTOK_FAVORILER("TikTok favoriler", listOf("Favorites", "Favoriler"), Uygulama.TIKTOK),
+    TIKTOK_YENIDEN_PAYLASIMLAR("TikTok yeniden paylaşımlar", listOf("Reposts", "Yeniden paylaşımlar", "Yeniden gönderiler"), Uygulama.TIKTOK),
+    TIKTOK_AYARLAR("TikTok ayarlar", listOf("Settings and privacy", "Ayarlar ve gizlilik"), Uygulama.TIKTOK),
+    TIKTOK_ETKINLIK("TikTok etkinlik merkezi", listOf("Activity center", "Etkinlik merkezi", "Etkinlik Merkezi"), Uygulama.TIKTOK),
+    TIKTOK_IZLEME_GECMISI("TikTok izleme geçmişi", listOf("Watch history", "İzleme geçmişi"), Uygulama.TIKTOK),
+    TIKTOK_YORUM_GECMISI("TikTok yorum geçmişi", listOf("Comment history", "Yorum geçmişi"), Uygulama.TIKTOK),
+
     BILINMIYOR("Bilinmiyor", emptyList());
 
     val etiketler: Set<String> = when {
@@ -38,9 +66,9 @@ object EkranTanima {
      * Ekran türü: önce motorun bildiği Beğeniler / Yorumlar tahmini, sonra ekranın üst kısmındaki
      * (yüksekliğin üst %30'u) başlık yazısı. Listenin içindeki kullanıcı yazıları (yorumlar) sayılmaz.
      */
-    fun tur(kok: UiDugum, yasak: Dikdortgen? = null): EkranTuru {
+    fun tur(kok: UiDugum, yasak: Dikdortgen? = null, uygulama: Uygulama = Uygulama.INSTAGRAM): EkranTuru {
         val e = EkranAnalizi(kok, yasak)
-        when (e.turTahmini()) {
+        if (uygulama == Uygulama.INSTAGRAM) when (e.turTahmini()) {
             Tur.BEGENI -> return EkranTuru.BEGENILER
             Tur.YORUM -> return EkranTuru.YORUMLAR
             else -> Unit
@@ -52,7 +80,9 @@ object EkranTanima {
             .filter { it.gorunur && it.no !in listeIci && it.sinir.ust < ust && it.sinir.gen > 0 }
             .sortedBy { it.sinir.ust }
         for (d in adaylar) {
-            val t = EkranTuru.values().firstOrNull { it.etiketler.isNotEmpty() && Etiketler.eslesir(d.etiket, it.etiketler) }
+            val t = EkranTuru.values().firstOrNull {
+                it.uygulama == uygulama && it.etiketler.isNotEmpty() && Etiketler.eslesir(d.etiket, it.etiketler)
+            }
             if (t != null) return t
         }
         return EkranTuru.BILINMIYOR
@@ -66,16 +96,17 @@ object EkranTanima {
  * hiçbir dokunuşa ya da erişilebilirlik eylemine erişimi yoktur.
  */
 class TaniPaketi(val enFazlaEkran: Int = 16, private val ekranBasinaSatir: Int = 2500) {
-    class Kayit(val sira: Int, val zaman: String, val tur: EkranTuru, val ozet: String, val dokum: String)
+    class Kayit(val sira: Int, val zaman: String, val tur: EkranTuru, val ozet: String, val dokum: String, val uygulama: Uygulama = Uygulama.INSTAGRAM)
 
     private val liste = ArrayList<Kayit>()
     val kayitlar: List<Kayit> get() = liste
     val bos: Boolean get() = liste.isEmpty()
 
     /** Ekranı pakete ekler; paket doluysa en eskisi çıkar. Eklenen kaydı döndürür. */
-    fun ekle(kok: UiDugum, zaman: String, yasak: Dikdortgen? = null): Kayit {
-        val tur = EkranTanima.tur(kok, yasak)
+    fun ekle(kok: UiDugum, zaman: String, yasak: Dikdortgen? = null, uygulama: Uygulama = Uygulama.INSTAGRAM): Kayit {
+        val tur = EkranTanima.tur(kok, yasak, uygulama)
         val k = Kayit(
+            uygulama = uygulama,
             sira = (liste.lastOrNull()?.sira ?: 0) + 1,
             zaman = zaman,
             tur = tur,
@@ -98,7 +129,9 @@ class TaniPaketi(val enFazlaEkran: Int = 16, private val ekranBasinaSatir: Int =
         append("Ekran sayısı: ").append(liste.size).append('\n')
         append("Ekranlar: ").append(turler()).append("\n\n")
         for (k in liste) {
-            append("=== Ekran ").append(k.sira).append(": ").append(k.tur.ad).append(" (").append(k.zaman).append(") ===\n")
+            append("=== Ekran ").append(k.sira).append(": ")
+            if (k.uygulama != Uygulama.INSTAGRAM) append(k.uygulama.ad).append(" · ")
+            append(k.tur.ad).append(" (").append(k.zaman).append(") ===\n")
             append(k.ozet).append('\n')
             append(k.dokum).append('\n')
         }
