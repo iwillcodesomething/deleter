@@ -49,7 +49,7 @@ Ayarlar (Deleter uygulamasında):
 
 ## Sorun olursa
 
-Panelde **Tanı**'ya bas ve raporu paylaş. Rapor ekranın yapısını, son çalışmanın süre dökümünü ve sürümleri içerir; kullanıcı adları ve yorum metinleri gizlenir. Raporu bir [issue](https://github.com/iwillcodesomething/deleter/issues) olarak açabilirsin.
+Panelde **Tanı**'ya bas ve raporu paylaş. Birden fazla ekranı birlikte göndermek için her ekranda **Ekranı kaydet**'e, sonra **Paket**'e bas ([liste](docs/TANI-PAKETI.md)); kaydetmek hiçbir şeye dokunmaz. Rapor ekranın yapısını, son çalışmanın süre dökümünü ve sürümleri içerir; kullanıcı adları ve yorum metinleri gizlenir. Raporu bir [issue](https://github.com/iwillcodesomething/deleter/issues) olarak açabilirsin.
 
 ## Nasıl çalışır?
 

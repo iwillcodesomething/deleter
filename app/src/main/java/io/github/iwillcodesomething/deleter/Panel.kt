@@ -140,6 +140,17 @@ class Panel(private val servis: TemizlikServisi) {
         )
         kok.addView(
             satir(
+                dugme("Ekranı kaydet", 0xFF2F8F6A.toInt()) { servis.ekraniKaydet() },
+                dugme("Paket (${servis.paketSayisi})", 0xFF2F8F6A.toInt()) { servis.paketiGonder() }.apply {
+                    setOnLongClickListener {
+                        servis.paketiSil()
+                        true
+                    }
+                },
+            ),
+        )
+        kok.addView(
+            satir(
                 dugme("Tanı", 0xFF555566.toInt()) { servis.tani() },
                 dugme("Küçült", 0xFF555566.toInt()) {
                     kucuk = true

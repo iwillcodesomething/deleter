@@ -1,0 +1,27 @@
+# Tanı paketi: 5 dakikalık ekran listesi
+
+Amaç: Deleter'ın sonraki sürümlerde (V2) yeni etkinlik türlerini güvenle tanıması için Instagram'ın gerçek ekran yapılarını toplamak. **Hiçbir şey silinmez, hiçbir şeye dokunulmaz**: "Ekranı kaydet" ekranı yalnızca okur. Kullanıcı adları, yorumlar ve açıklamalar pakette gizlenir.
+
+## Hazırlık
+1. Deleter'ın son sürümünü kur (aynı bağlantı).
+2. Instagram'ı aç: **Profil > ☰ > Hareketlerin**. Solda Deleter paneli çıkar.
+
+## Sırayla aç ve her birinde "Ekranı kaydet"e bas
+Panel her kayıttan sonra ekranı neye benzettiğini yazar (ör. "Ekran 3 kaydedildi: Hikâye yanıtları"). "Bilinmiyor" yazması sorun değil; paket bunun için.
+
+1. **Hareketlerin** (ana menü)
+2. **Etkileşimler** (menü)
+3. Etkileşimler > **Hikaye yanıtları**
+4. Etkileşimler > **Değerlendirmeler**
+5. Etkileşimler > **Çıkartma yanıtları** (anket/test yanıtları)
+6. **Etiketler** (seni etiketledikleri; Hareketlerin altında nerede görürsen)
+7. **Son aramalar**
+8. **Gönderiler** (Hareketlerin > Fotoğraflar ve videolar > Gönderiler)
+
+Bir ekran sende yoksa ya da başka adla duruyorsa atla, yerine en yakınını kaydet. Listesi boş ekranlar da işe yarar.
+
+## Gönder
+3. Paneldeki **Paket (8)** düğmesine bas, paylaşma penceresinden dosyayı gönder.
+4. Gönderdikten sonra paketi silmek için **Paket**'e basılı tut.
+
+Yaklaşık süre: 5 dakika.

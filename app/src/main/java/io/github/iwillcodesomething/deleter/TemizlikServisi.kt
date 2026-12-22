@@ -2,6 +2,7 @@ package io.github.iwillcodesomething.deleter
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
@@ -18,8 +19,10 @@ import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
 import deleter.motor.Motor
 import deleter.motor.Tani
+import deleter.motor.TaniPaketi
 import deleter.motor.UiDugum
 import deleter.motor.ZamanProfili
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,6 +81,10 @@ class TemizlikServisi : AccessibilityService() {
     private var partiBas = 0L
     private var oncekiParti = 0
     private var oncekiSilinen = 0
+
+    /** V1.1: kullanıcının "Ekranı kaydet" ile topladığı maskeli ekranlar. */
+    private val paket = TaniPaketi()
+    val paketSayisi: Int get() = paket.kayitlar.size
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -517,6 +524,84 @@ class TemizlikServisi : AccessibilityService() {
 
     // ---- Tanı ----
 
+    private fun igSurumu(): String = try {
+        packageManager.getPackageInfo(INSTAGRAM, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        "?"
+    }
+
+    private fun simdi(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+
+    private fun raporBasi(baslik: String): String = buildString {
+        append(baslik).append('\n')
+        append("Deleter: ").append(BuildConfig.VERSION_NAME).append('\n')
+        append("Telefon: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+            .append(", Android ").append(Build.VERSION.RELEASE).append('\n')
+        append("Instagram: ").append(igSurumu()).append('\n')
+        append("Tarih: ").append(simdi()).append('\n')
+    }
+
+    /**
+     * V1.1 "Ekranı kaydet": ekranı yalnızca OKUR ve maskeli dökümünü pakete ekler.
+     * Hiçbir dokunuş, kaydırma ya da erişilebilirlik eylemi yapılmaz; motor çalışmaz.
+     */
+    fun ekraniKaydet() {
+        if (calisiyor) {
+            mesaj("Silme sürerken ekran kaydedilmez. Önce durdur.")
+            return
+        }
+        val kok = goruntu()
+        if (kok == null) {
+            mesaj("Instagram ekranı okunamadı.")
+            return
+        }
+        val k = paket.ekle(kok, simdi(), panel.bolge())
+        mesaj("Ekran ${k.sira} kaydedildi: ${k.tur.ad}.\nPakette ${paket.kayitlar.size} ekran var. Sıradaki ekranı aç ve yine kaydet; bitince Paket'e bas.")
+        panel.yenile()
+    }
+
+    /** Toplanan ekranları tek dosya olarak paylaşır. */
+    fun paketiGonder() {
+        if (paket.bos) {
+            mesaj("Paket boş. Önce bir ekran açıp \"Ekranı kaydet\"e bas.")
+            return
+        }
+        val metin = paket.metin(raporBasi("Deleter tanı paketi"))
+        val klasor = File(filesDir, PaketSaglayici.KLASOR).apply { mkdirs() }
+        val dosya = File(klasor, PaketSaglayici.DOSYA)
+        try {
+            dosya.writeText(metin)
+        } catch (e: Exception) {
+            mesaj("Paket yazılamadı: ${e.message}")
+            return
+        }
+        val uri = PaketSaglayici.uri(this)
+        val gonder = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Deleter tanı paketi")
+            putExtra(Intent.EXTRA_TEXT, "Deleter tanı paketi: ${paket.kayitlar.size} ekran (${paket.turler()}). Dosya ekte; kullanıcı adları ve yorumlar gizli.")
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(PaketSaglayici.DOSYA, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(
+                Intent.createChooser(gonder, "Tanı paketini paylaş")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+            mesaj("Tanı paketi hazır: ${paket.kayitlar.size} ekran. Göndermeyi bitirince paketi silmek için Paket'e basılı tut.")
+        } catch (e: Exception) {
+            mesaj("Paylaşma penceresi açılamadı: ${e.message}")
+        }
+    }
+
+    fun paketiSil() {
+        paket.temizle()
+        File(File(filesDir, PaketSaglayici.KLASOR), PaketSaglayici.DOSYA).delete()
+        mesaj("Tanı paketi silindi.")
+        panel.yenile()
+    }
+
     /** Ekranın maskeli yapısını paylaşma penceresiyle gönderir; hata ayıklamak için. */
     fun tani() {
         val kok = goruntu()
@@ -524,19 +609,8 @@ class TemizlikServisi : AccessibilityService() {
             mesaj("Instagram ekranı okunamadı.")
             return
         }
-        val igSurumu = try {
-            packageManager.getPackageInfo(INSTAGRAM, 0).versionName ?: "?"
-        } catch (e: Exception) {
-            "?"
-        }
-        val tarih = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         val metin = buildString {
-            append("Deleter tanı raporu\n")
-            append("Deleter: ").append(BuildConfig.VERSION_NAME).append('\n')
-            append("Telefon: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
-                .append(", Android ").append(Build.VERSION.RELEASE).append('\n')
-            append("Instagram: ").append(igSurumu).append('\n')
-            append("Tarih: ").append(tarih).append('\n')
+            append(raporBasi("Deleter tanı raporu"))
             append("Son durum: ").append(durumMetni.replace('\n', ' ')).append('\n')
             append("Dokunuş: ").append(if (kayit.tiklama) "tıklama" else "parmak").append('\n')
             val sp = kayit.sonProfil
