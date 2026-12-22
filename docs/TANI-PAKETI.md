@@ -38,3 +38,12 @@ Deleter paneli TikTok'ta da çıkar. Silme kapalı; yalnızca **Ekranı kaydet**
 8. Etkinlik merkezi > **Yorum geçmişi**
 
 Sonra **Paket**'e bas ve gönder. Instagram ve TikTok ekranları aynı pakette olabilir; her ekranın hangi uygulamadan geldiği yazılır.
+
+## X (V4.2)
+Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket**.
+1. Profilin, **Gönderiler** sekmesi
+2. **Yanıtlar** sekmesi
+3. **Medya** sekmesi
+4. **Beğeniler** sekmesi
+5. Bir gönderinin "…" menüsü açıkken (Sil seçeneği görünürken), hiçbir şeye basmadan
+6. **Ayarlar ve gizlilik**
