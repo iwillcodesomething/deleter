@@ -5,6 +5,7 @@ import java.util.TimeZone
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -73,5 +74,15 @@ class V3Test {
         assertEquals(Hatirlatma.Acilis.SIMDI_GOSTER, Hatirlatma.acilista(true, 1_000, 2_000))
         assertEquals(Hatirlatma.Acilis.YOK, Hatirlatma.acilista(false, 2_000, 1_000))
         assertEquals(Hatirlatma.Acilis.YOK, Hatirlatma.acilista(true, 0, 1_000))
+    }
+
+    @Test
+    fun `tani raporu uyari ifadesi gecen yorumu acik etmez`() {
+        val yorum = "Ayşe'ye söyle daha sonra tekrar dene, bugün evde değilim"
+        val m = Tani.maskele(yorum)!!
+        assertFalse(m.contains("Ayşe"), m)
+        assertTrue(m.contains("daha sonra tekrar dene"), m)
+        assertEquals("Daha Sonra Tekrar Dene", Tani.maskele("Daha Sonra Tekrar Dene"))
+        assertTrue(Etiketler.icerir(m, Etiketler.ENGEL), "maskeli yazı test verisinde yine engel sayılmalı")
     }
 }
