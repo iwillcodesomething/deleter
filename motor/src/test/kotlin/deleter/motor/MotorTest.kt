@@ -359,6 +359,15 @@ class EtiketTest {
     }
 
     @Test
+    fun `sayaclari sifirlamak gunluk siniri ve engel beklemesini atlatmaz`() {
+        val engel = 1_000_000L
+        val i = Ilerleme().ekle(Tur.BEGENI, 290, "2026-12-15").copy(sonEngel = engel).toplamlariSifirla()
+        assertEquals(0, i.begeniToplam)
+        assertEquals(10, i.gunlukKalan(HizAyari.TEMKINLI, "2026-12-15"))
+        assertTrue(i.engelBekleniyor(engel + 60_000))
+    }
+
+    @Test
     fun `tani raporu kisisel yazilari maskeler`() {
         val ig = SahteInstagram(toplam = 3)
         val dokum = Tani.dokum(ig.ekran())

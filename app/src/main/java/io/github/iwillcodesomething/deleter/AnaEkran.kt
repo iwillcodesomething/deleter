@@ -124,7 +124,7 @@ class AnaEkran : Activity() {
             yenile()
         }
         kok.addView(engelDugmesi)
-        kok.addView(dugme("Sayaçları sıfırla") {
+        kok.addView(dugme("Toplamları sıfırla (bugünkü sınır ve engel beklemesi değişmez)") {
             kayit.sayaclariSifirla()
             yenile()
         })
