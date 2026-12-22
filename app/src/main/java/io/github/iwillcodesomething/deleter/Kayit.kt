@@ -68,14 +68,9 @@ class Kayit(baglam: Context) {
         yaz(ilerleme().copy(sonEngel = 0L))
     }
 
+    /** Toplamları sıfırlar; bugünkü sayı, son engel ve ayarlar kalır (bkz. [Ilerleme.toplamlariSifirla]). */
     fun sayaclariSifirla() {
-        val h = hiz
-        val pb = parti
-        val tk = tiklama
-        p.edit().clear().apply()
-        hiz = h
-        parti = pb
-        tiklama = tk
+        yaz(ilerleme().toplamlariSifirla())
     }
 
     companion object {
