@@ -48,7 +48,9 @@ jobs:
       - name: Lint (yalnızca rapor)
         if: github.event_name != 'pull_request'
         continue-on-error: true
-        run: ./gradlew --no-daemon :app:lintRelease
+        run: |
+          ./gradlew --no-daemon :app:lintRelease
+          cat app/build/reports/lint-results-release.txt || true
 
       - name: Test raporlarını sakla
         if: always()
