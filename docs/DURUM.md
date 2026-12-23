@@ -1,5 +1,12 @@
 # Durum
 
+## 2026-12-23 — V4.5 Ekran tanıma sertleştirme (dal `claude/v4-5-tanima`)
+- Seçili sekme işareti yazının üst düğümünde olsa da (TikTok ve X sekmeleri böyle çizilebiliyor) sekme tanınıyor; eskiden profil sayılıyordu.
+- Sekmeler kayan sayfanın içinde ya da ekranın ortasında (üst %60) olsa da seçili sekme tanınıyor; liste içindeki seçili olmayan kullanıcı yazıları yine sayılmıyor.
+- Bütün sayfayı kaplayan "seçili" düğüm sekme sayılmıyor; alt gezinme çubuğundaki seçili sekme sayılmıyor.
+- TikTok "Liked" / "Beğenilen" sekme adları eklendi. Sayılı başlıklar ("Gönderiler 1.234") tanınıyor.
+- 9 yeni test (96); 3'ü eski kodda başarısızdı. Gerçek TikTok/X/Facebook dökümleri gelince kesinleşecek.
+
 ## 2026-12-23 — V4.4 Sağlamlık (dal `claude/v4-4-saglamlik`)
 - V1 düzeltmesi (tüm dallara işlendi): "Sayaçları sıfırla" bugünkü sayıyı ve son engeli de siliyordu; günlük sınır ve 24 saatlik bekleme atlanabiliyordu. Artık yalnızca toplamlar sıfırlanıyor ("Toplamları sıfırla").
 - Takipten çıkma: satır listeden kalkıp alttaki yukarı kayınca hesap "hâlâ takipte" sanılıyordu; satır artık hesap adıyla izleniyor. Dokunuş hesap sayfasını açarsa sayılmıyor, orada hiçbir şeye dokunmadan duruluyor.
