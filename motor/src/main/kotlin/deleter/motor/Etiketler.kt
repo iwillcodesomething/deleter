@@ -1,0 +1,94 @@
+package deleter.motor
+
+/** Türkçe ve İngilizce arayüz yazılarını karşılaştırılabilir hâle getirir. */
+object Metin {
+    private val bosluk = Regex("\\s+")
+    private val rakam = Regex("[0-9]+")
+    private val noktalama = Regex("[()\\[\\]•·:.,!?\"'«»“”]")
+    private val sayiBul = Regex("([0-9]{1,5})")
+
+    /** Küçük harfe çevirir; i/ı/İ/I farkını yok sayar, boşlukları sadeleştirir. */
+    fun normal(s: String?): String {
+        if (s == null) return ""
+        val sb = StringBuilder(s.length)
+        for (c in s) {
+            when (c) {
+                'İ', 'I', 'ı' -> sb.append('i')
+                '̇' -> Unit
+                ' ' -> sb.append(' ')
+                else -> sb.append(c.lowercaseChar())
+            }
+        }
+        return sb.toString().replace(bosluk, " ").trim()
+    }
+
+    /** Sayıları ve noktalamayı da atar: "Unlike (3)" -> "unlike". */
+    fun cekirdek(s: String?): String =
+        normal(s).replace(rakam, " ").replace(noktalama, " ").replace(bosluk, " ").trim()
+
+    /** Yazıdaki ilk sayı: "Beğenmekten Vazgeç (12)" -> 12. */
+    fun sayi(s: String?): Int? = sayiBul.find(s ?: "")?.groupValues?.get(1)?.toIntOrNull()
+}
+
+/**
+ * Instagram Android arayüzünde aranan yazılar.
+ * Telefonda doğrulanmadılar; tanı raporlarıyla güncellenecekler (docs/INSTAGRAM-ARAYUZ.md).
+ */
+object Etiketler {
+    private fun kume(vararg s: String): Set<String> = s.map { Metin.cekirdek(it) }.toSet()
+
+    val SEC = kume("Select", "Seç", "Seçin", "Seçim yap")
+    val BEGENI_KALDIR = kume(
+        "Unlike", "Beğenmekten Vazgeç", "Beğenmekten vazgeç", "Beğeniyi Kaldır",
+        "Beğenileri Kaldır", "Beğenmeyi Kaldır", "Beğenmeyi Bırak",
+    )
+    val SIL = kume("Delete", "Sil", "Yorumları sil", "Yorumu sil", "Delete comments", "Delete comment")
+    val IPTAL = kume("Cancel", "İptal", "Vazgeç", "Done", "Bitti", "Kapat", "Close")
+    val TAMAM = kume("OK", "Tamam", "Anladım", "Got it", "Dismiss")
+
+    val BEGENI_BASLIK = kume("Likes", "Beğeniler", "Beğenmeler", "Beğendiklerin", "Beğendiğin gönderiler", "Beğenilerin")
+    val YORUM_BASLIK = kume("Comments", "Yorumlar", "Yorumların")
+
+    /** Liste başındaki sıralama/filtre çipleri: öğe sayılmaz, dokunulmaz. */
+    val SIRALA = kume(
+        "Sort & filter", "Sort and filter", "Sırala ve filtrele", "Sırala ve Filtrele",
+        "Newest to oldest", "Oldest to newest", "En yeniden en eskiye", "En eskiden en yeniye",
+        "Sort", "Sırala", "Filter", "Filtrele", "All dates", "Tüm tarihler",
+        "Start date", "End date", "Başlangıç tarihi", "Bitiş tarihi", "Authors", "Hesaplar",
+    )
+
+    /** Instagram'ın işlem engeli uyarıları (içerir araması). */
+    val ENGEL: List<String> = listOf(
+        "try again later", "daha sonra tekrar dene", "daha sonra yeniden dene",
+        "we restrict certain activity", "belirli etkinlikleri kısıtlıyoruz", "bazı etkinlikleri kısıtlıyoruz",
+        "action blocked", "işlem engellendi", "topluluğumuzu korumak", "protect our community",
+        "temporarily blocked", "geçici olarak engellendi", "geçici olarak kısıtlandı", "geçici olarak engellendin",
+    ).map { Metin.normal(it) }
+
+    /** Geçici hata uyarıları (içerir araması). */
+    val HATA: List<String> = listOf(
+        "something went wrong", "bir sorun oluştu", "bir hata oluştu", "bir şeyler ters gitti",
+        "couldn't unlike", "couldn't delete", "silinemedi", "kaldırılamadı",
+    ).map { Metin.normal(it) }
+
+    /** Tanı raporunda maskelenmeden bırakılan bilinen yazılar. */
+    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
+        kume("Your activity", "Hareketlerin", "Interactions", "Etkileşimler", "Select all", "Tümünü seç")
+
+    /** Kısa bir yazı bu kümeden bir etikete denk mi? Ön/son ek izinliyse "Unlike (3)" gibi biçimleri de tutar. */
+    fun eslesir(yazi: String?, kume: Set<String>, ekIzin: Boolean = false): Boolean {
+        val n = Metin.normal(yazi)
+        if (n.isEmpty() || n.length > 40) return false
+        val c = Metin.cekirdek(yazi)
+        if (c.isEmpty()) return false
+        if (c in kume || n in kume) return true
+        if (!ekIzin) return false
+        return kume.any { c.startsWith("$it ") || c.endsWith(" $it") }
+    }
+
+    fun icerir(yazi: String?, liste: List<String>): Boolean {
+        val n = Metin.normal(yazi)
+        if (n.isEmpty()) return false
+        return liste.any { n.contains(it) }
+    }
+}

@@ -1,0 +1,57 @@
+# Durum
+
+## 2026-12-20 — kalıcı imza
+- `KEYSTORE_PAROLA` secret'ı eklendi. Bu dal derlemesi kalıcı anahtarı üretip şifreli olarak `imza/deleter.keystore.enc` dosyasına koyar; bundan sonraki bütün sürümler aynı anahtarla imzalanır. Geçici imzalı sürümden geçerken eski uygulama bir kez kaldırılır.
+
+## 2026-12-19 — süre dökümü, uyarlanır bekleme, README
+- Her çalışmada aşama aşama süre ölçülüyor (okuma, Seç, dokunma, kaydırma, seçimin yansıması, onay, Instagram'ın silmesi, dinlenme); panel parti sürelerini, Tanı raporu dökümün tamamını gösteriyor. Ayrıntı: [PROFIL.md](PROFIL.md).
+- Parmak dokunuşları arası 18–24 ms'den 12–16 ms'ye indi.
+- Uyarlanır bekleme: ekran beklemeleri sorunsuzken kısalıyor, dokunuş kaçınca uzuyor; partiler arası dinlenme Instagram yavaşlayınca ya da hata verince uzuyor, hiçbir zaman ayardakinden kısa olmuyor. İşlem engelinde durma ve günlük sınır aynı.
+- Benzetimde 100 beğeni, onay ve silme dahil: tıklamayla 5,9 sn, parmakla 8,8 sn, Instagram silmeyi geç bitirse bile 11,1 sn (hedef 15 sn altı).
+- README kurulum ve kullanım için yenilendi (Türkçe, kısa İngilizce).
+- Yorumlarda hızlı seçim, geciken ekran ve geç biten silme için test eklendi.
+- v1.0.0 hazırlığı: `v*` etiketiyle derleme gerçek sürüm olarak (ön sürüm değil) yayınlanıyor, sürüm adı etiketten geliyor ("1.0.0"); geçici anahtarla imzalanmayı reddediyor. Gerçek sürüm çıktıktan sonra dal derlemeleri ön sürüm olarak yayınlanıyor, sabit indirme bağlantısı gerçek sürümde kalıyor. Sürüm notu taslağı: [SURUM-NOTLARI.md](SURUM-NOTLARI.md).
+- 34 test geçiyor.
+- **Doğrulanmadı:** telefondaki gerçek süre ve 100'lük gerçek Sil, Yorumlar ekranı.
+- **v1.0.0 için Ekrem'in adımları:** S25+'ta 100'lük Sil ve Tanı raporu; Yorumlar ekranında Dene; repo secret'ı `KEYSTORE_PAROLA`; PR #1'i birleştirme ve v1.0.0'ı yayınlama onayı.
+
+## 2026-12-15 — makine hızında seçim
+- 0.1.7 denemesi: 100 beğeni 39 sn. Süre şuralara gidiyordu: her ekran okumasında düğüm önbelleği baştan boşaltılıp bütün ağaç yeniden çekiliyordu; kareler tek tek, her dokunuşun bitmesi beklenerek seçiliyordu; her geçişten sonra doğrulama ve kaydırma ayrı adımlardı; adımlar arası en az 150 ms sabit bekleme vardı.
+- Değişenler:
+  - Önbellek yalnızca motor isteyince ya da 1 sn'de bir boşaltılıyor; ekran dışındaki (eksi genişlikli) sayfaların içine inilmiyor. Okuma süresi ölçülüp özette ve tanı raporunda gösteriliyor.
+  - Tıklama modunda ekrandaki bütün karelere art arda ACTION_CLICK gönderiliyor, hiçbir olay beklenmiyor. Parmak modunda hepsi tek çok-parmaklı harekette (en fazla 20 parmak, aralarında 18–24 ms).
+  - İlk geçiş bir kez doğrulanıyor; sonraki geçişlerde dokunuş ve kaydırma tek adım, doğrulama yalnızca alt düğmedeki "(n)" sayacıyla, sayaç 30 geride kalınca ya da hedefe varınca. Hedefe varınca hemen Beğenmekten Vazgeç'e basılıyor.
+  - Sayaç iki okumada artmazsa Instagram'ın seçim sınırı sayılıyor, seçili olanlar siliniyor.
+  - Aynı kareye iki kez dokunulmuyor (ikinci dokunuş seçimi kaldırırdı): dokunulan kareler açıklamasıyla ya da yeriyle izleniyor.
+  - Kaydırma uzun ve hızlı (220 ms), sonda parmak 60 ms bekletiliyor ki liste savrulmasın.
+  - Tıklama işe yaramazsa parmağa geçiliyor ve bu bir dahaki çalıştırmada hatırlanıyor.
+- Sahte ekranda ölçüm (okuma 100 ms varsayımı; parti arası dinlenme hariç): 100 beğeni tıklama modunda ~5,6 sn'de seçiliyor, ~6,1 sn'de siliniyor; parmak modunda ~9,4 / ~9,9 sn.
+- Instagram'da daha hızlı yerli yol: 459 sürümünün dökümünde "Tümünü seç" yok; yalnızca sıralama ("En yeniden en eskiye") ve tarih filtresi ("Tüm tarihler") var. Tarih filtresi seçimi hızlandırmıyor, yalnızca listeyi daraltıyor. Uzun basıp sürükleyerek çoklu seçim doğrulanmadı.
+- 30 test geçiyor.
+- **Doğrulanmadı:** telefondaki gerçek süre, karelere ACTION_CLICK'in işleyip işlemediği, Instagram'ın art arda gelen dokunuşları kaçırıp kaçırmadığı, uzun kaydırmanın kare atlatıp atlatmadığı, seçim sınırı, onay penceresi, sunucu tarafında silmenin süresi, Yorumlar ekranı.
+
+## 2026-12-15 — 0.1.7: hızlı seçim, ayarlanabilir parti
+- 0.1.5 denemesi: seçim elle yapmaktan yavaştı, 10'luk parti zorunluydu.
+- Ekrandaki seçilmemiş kareler tek geçişte sırayla dokunulup seçiliyor; geçişten sonra bir kez okunup doğrulanıyor (☑ ya da "(n)"), sonra kaydırıp devam ediliyor. Önce erişilebilirlik tıklaması deneniyor; seçim olmazsa parmak dokunuşuna geçiliyor.
+- Parti boyu ayarı: 10 / 50 / 100 (varsayılan) / Instagram'ın izin verdiği kadar. Instagram daha fazla seçtirmezse seçili olanlar silinip sonraki partiye geçiliyor.
+- Sahte ekranda ölçüm (okuma 150 ms, dokunuş 30 ms varsayımıyla): 100 beğeni Temkinli ~18 sn'de seçiliyor, ~21 sn'de siliniyor; parti arası dinlenme ayrı. Telefonda süre farklı olabilir; panel her partinin seçim süresini gösteriyor.
+- 29 test geçiyor.
+- **Doğrulanmadı:** erişilebilirlik tıklamasının Instagram karelerinde çalışıp çalışmadığı, hızlı dokunuşları Instagram'ın kaçırıp kaçırmadığı, kaydırma, Instagram'ın seçim sınırı, onay penceresi, Yorumlar ekranı.
+
+## 2026-12-15 — 0.1.4: seçim doğru okunuyor
+- 0.1.3 raporları: seçim aslında çalışmıştı (3 kare ☑, "Beğenmekten Vazgeç (3)" etkin, üstte İptal) ama uygulama eski ekranı okuyup "seçim olmadı" dedi. Hiçbir şey silinmedi.
+- Düzeltmeler: her okumada erişilebilirlik önbelleği temizleniyor, içerik değişimi olayları dinleniyor; seçim kararı birkaç okuma bekleyip ☑, düğmedeki "(n)" sayısı, düğmenin etkinliği ve İptal'e bakarak veriliyor; tüm dokunuşlar parmak hareketiyle; panelin altında kalan kareye panelin dışındaki bir noktasından dokunuluyor.
+- İkinci gerçek ekran (3 seçili) test verisi olarak eklendi; 24 test geçiyor.
+- **Doğrulanmadı:** onay penceresi, silme sonrası görünüm, Yorumlar ekranı.
+
+## 2026-12-15 — 0.1.2: gerçek ekrana göre düzeltme
+- İlk S25+ tanı raporu (Instagram 459) geldi: 0.1.1 Beğeniler ızgarasını bulamadı (yanlış liste seçimi), alttaki "Beğenmekten Vazgeç"i göremedi.
+- Liste artık işaret kutularını içeren en küçük liste; görünmez/ekran dışı düğümler atılıyor; öğeler kare kare CompoundButton; alt çubuğun altına düşen kareye dokunulmuyor; silme düğmesinin pasif/etkin hâli izleniyor; kaydırılamayan listede parmakla kaydırma.
+- Gerçek ekran test verisi eklendi; 21 test geçiyor.
+- **Doğrulanmadı:** karelere dokunuşun seçmesi, onay penceresi, silme sonrası görünüm, Yorumlar ekranı.
+
+## 2026-12-15 — V1 kodlandı, telefonda denenmedi
+- Motor yazıldı; sahte Instagram ekranında 15 test geçiyor (TR/EN, ızgara satırları, onay penceresinin yeri, deneme, günlük sınır, işlem engeli, yanlış ekran, bozuk Seç düğmesi, panelin altı).
+- Android katmanı yazıldı: erişilebilirlik servisi, yüzen panel, ana ekran, tanı raporu.
+- APK GitHub Actions'ta derleniyor (bu ortamda Android SDK indirilemediği için yerelde derlenmedi).
+- **Doğrulanmadı:** Instagram'ın gerçek ekran yapısı ve yazıları (bkz. INSTAGRAM-ARAYUZ.md). İlk S25+ denemesi ve tanı raporu bekleniyor.
