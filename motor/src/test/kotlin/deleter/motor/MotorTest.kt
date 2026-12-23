@@ -368,6 +368,30 @@ class EtiketTest {
     }
 
     @Test
+    fun `tani raporu uyari ifadesi gecen yorumu acik etmez`() {
+        val m = Tani.maskele("Ayşe'ye söyle daha sonra tekrar dene, bugün evde değilim")!!
+        assertFalse(m.contains("Ayşe"), m)
+        assertTrue(m.contains("daha sonra tekrar dene"), m)
+        assertEquals("Daha Sonra Tekrar Dene", Tani.maskele("Daha Sonra Tekrar Dene"))
+    }
+
+    @Test
+    fun `listede son kalan karenin dokunusu kacarsa durmaz, yeniden dener`() {
+        // 7 öğe, her 4. dokunuş kaçıyor: son partide tek kalan karenin ilk dokunuşu kaçıyor.
+        val ig = SahteInstagram(toplam = 7, kacanHer = 4)
+        val m = Motor(Tur.BEGENI, deneme = false, hiz = HizAyari("test", "Test", 1, 2, 1, 2, 5, 3, 10_000), gunlukKalan = 283,
+            partiBoyutu = 100, tiklamaIlk = false, rastgele = Random(1))
+        var son: Adim.Dur? = null
+        for (i in 0 until 20_000) {
+            val a = m.adim(ig.goruntu())
+            if (a is Adim.Dur) { son = a; break }
+            ig.uygula(a)
+        }
+        assertEquals(DurmaNedeni.LISTE_BOS, son?.neden, son?.ayrinti)
+        assertEquals(7, ig.silinen)
+    }
+
+    @Test
     fun `tani raporu kisisel yazilari maskeler`() {
         val ig = SahteInstagram(toplam = 3)
         val dokum = Tani.dokum(ig.ekran())

@@ -9,7 +9,11 @@ object Tani {
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
         if (Etiketler.eslesir(yazi, Etiketler.BILINEN, ekIzin = true)) return yazi
-        if (Etiketler.icerir(yazi, Etiketler.ENGEL) || Etiketler.icerir(yazi, Etiketler.HATA)) return yazi
+        // Uyarı yazısı bir yorumun içinde de geçebilir: yazının tamamı değil, yalnızca eşleşen bilinen ifade gösterilir.
+        val n = Metin.normal(yazi)
+        (Etiketler.ENGEL + Etiketler.HATA).firstOrNull { n.contains(it) }?.let { ifade ->
+            return if (n == ifade) yazi else "‹uyarı: $ifade · ${yazi.length}›"
+        }
         if (Metin.normal(yazi).let { it.contains("seçili") || it.contains("selected") }) return "‹seçim:${yazi.length}›"
         return "‹${yazi.length}›"
     }
