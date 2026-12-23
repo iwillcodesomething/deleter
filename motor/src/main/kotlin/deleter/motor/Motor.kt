@@ -151,6 +151,8 @@ class Motor(
     /** İlk geçişte dokunulan karelerin yerleri; seçimin tuttuğu doğrulanınca null olur. */
     private var gecis: List<Dikdortgen>? = null
     private var gecisOncesiSayi: Int? = null
+    /** Parmakla ilk geçişte art arda hiç seçim olmayan deneme sayısı. */
+    private var bosGecis = 0
     /** Seçimin bu partide tuttuğu görüldü mü? Görüldükten sonra her ekranda beklemeden devam edilir. */
     private var dogrulandi = false
     /** Bu partide dokunulan (tutması beklenen) öğe sayısı. Sayaç geriden gelebilir. */
@@ -349,10 +351,17 @@ class Motor(
                     tiklamaModu = false // aynı karelere parmakla dokunulacak
                     istenen = sayac ?: 0
                     dokunulanlar.clear()
+                } else if (++bosGecis < 2) {
+                    // Tek bir kaçan dokunuş (ör. listede son kalan kare) yüzünden durma: bir kez daha dene.
+                    istenen = sayac ?: 0
+                    dokunulanlar.clear()
+                    partiSorunu = true
+                    uyum.kacanDokunus()
                 } else {
                     return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Öğelere dokununca seçim olmadı.")
                 }
             } else {
+                bosGecis = 0
                 dogrulandi = true
                 istenen = if (sayac != null && once != null) sayac else ilerleme
                 sonUzlasma = istenen
@@ -472,8 +481,10 @@ class Motor(
         }
         sonSayi = n.coerceAtLeast(1)
         // V3: silinecekleri (ekranda tek olan açıklamalarıyla) not al; silmeden sonra listede kalmamalılar.
+        // Yalnızca gerçekten seçili (☑) görünenler: dokunulup tutmayanlar (kaçan dokunuş, Instagram'ın seçim
+        // sınırı) silinmeyecek ve listede kalacak; onları saymak doğrulamayı yanlış durdururdu.
         val gorunenAnahtarlar = gorunenAciklamalar(e)
-        silinecekler = dokunulanlar.filter { it.startsWith("a:") && it in gorunenAnahtarlar }.toSet()
+        silinecekler = e.ogeler().filter { e.seciliMi(it) }.map { "a:${aciklama(it)}" }.filter { it in gorunenAnahtarlar }.toSet()
         dogrulamaBekleme = 0
         eylemSinir = b.sinir
         eylemHedefSinir = e.tiklanabilirAta(b).sinir
