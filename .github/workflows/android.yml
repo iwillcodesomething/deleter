@@ -28,6 +28,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Maven Central kısa süreli 429 ("Too Many Requests") verebiliyor; yalnızca indirmeyi yeniden dener,
+      # testler ve derleme bir kez çalışır.
+      - name: Bağımlılıkları indir
+        run: |
+          for deneme in 1 2 3; do
+            ./gradlew --no-daemon -q help && exit 0
+            echo "İndirme başarısız ($deneme). Bekleyip yeniden deniyorum."
+            sleep $((deneme * 45))
+          done
+          exit 1
+
       - name: Motor testleri
         run: ./gradlew --no-daemon :motor:test
 
