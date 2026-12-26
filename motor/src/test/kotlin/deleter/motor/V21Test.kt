@@ -14,7 +14,11 @@ class SahteTakip(
     val satirKalkar: Boolean = false,
     /** Bu hesabın düğmesine dokununca hesap sayfası açılır (yanlış yere dokunma). */
     val profilAcan: Int? = null,
+    /** Gizli hesapta onay penceresi ancak bu kadar okuma sonra görünür. */
+    val onayGecikmesi: Int = 0,
 ) {
+    private var bekleyenOnay: Int? = null
+    private var onaySayac = 0
     val takip = BooleanArray(toplam) { true }
     /** Açık olan hesap sayfası. */
     var profil: Int? = null
@@ -31,6 +35,7 @@ class SahteTakip(
     fun goruntu(): EkranAnalizi {
         no = 0
         roller.clear()
+        bekleyenOnay?.let { b -> if (onaySayac-- <= 0) { onayIcin = b; bekleyenOnay = null } }
         val p = profil
         if (p != null) {
             // Hesap sayfası: başlıkta kullanıcı adı, listenin başında yine "Takiptesin" düğmesi.
@@ -85,7 +90,9 @@ class SahteTakip(
                         val i = rol.substringAfter(':').toInt()
                         if (!takip[i]) return
                         if (i == profilAcan) { profil = i; return }
-                        if (gizliHer > 0 && i % gizliHer == 0) onayIcin = i else takip[i] = false
+                        if (gizliHer > 0 && i % gizliHer == 0) {
+                            if (onayGecikmesi > 0) { bekleyenOnay = i; onaySayac = onayGecikmesi } else onayIcin = i
+                        } else takip[i] = false
                     }
                     rol.startsWith("profilDugme:") -> {
                         profildeDokunus++
@@ -180,6 +187,7 @@ class V21Test {
         assertEquals(DurmaNedeni.ARAYUZ_TANINMADI, calistir(s, m).neden)
         assertEquals(0, s.cikilan)
         assertEquals(3, s.dokunus)
+        assertEquals(3, m.silinen, "dokunulan her satır sayılır; tutmasa da (fazla sayım güvenli yön)")
     }
 
     @Test
@@ -194,14 +202,15 @@ class V21Test {
     }
 
     @Test
-    fun `dokunus hesap sayfasini acarsa sayilmaz ve orada hicbir seye dokunmadan durur`() {
+    fun `dokunus hesap sayfasini acarsa orada hicbir seye dokunmadan durur`() {
         val s = SahteTakip(toplam = 12, gizliHer = 0, profilAcan = 4)
         val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 1000, rastgele = Random(55))
         val d = calistir(s, m)
         assertEquals(DurmaNedeni.EKRANDAN_CIKILDI, d.neden, d.ayrinti)
         assertEquals(0, s.profildeDokunus)
         assertEquals(4, s.cikilan)
-        assertEquals(4, m.silinen, "açılan hesap sayfası takipten çıkma sayılmamalı")
+        // Dokunuş anında sayılır (denetim, 26 Aralık): hesap sayfasını açan dokunuş da sayılır; fazla sayım güvenli yön.
+        assertEquals(5, m.silinen)
     }
 
     @Test
