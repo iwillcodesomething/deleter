@@ -544,6 +544,14 @@ class Motor(
     // ---- "Tümünü temizle" ekranları (Son aramalar) ----
 
     private var temizleAsama = 0
+    /** "Tümünü temizle" öncesi sayılan kayıtlar (satır yazılarıyla). */
+    private val sayilanlar = HashSet<String>()
+    private var sayimBitti = false
+    private var sayimBos = 0
+
+    private fun satirAnahtari(o: UiDugum): String =
+        o.hepsi().mapNotNull { (it.metin ?: it.aciklama)?.trim()?.takeIf { t -> t.isNotEmpty() } }.joinToString("|")
+            .ifEmpty { "b:${o.sinir.anahtar()}" }
 
     /**
      * Seçim yok: tek "Tümünü temizle" düğmesine basılır, aynı yazılı onay düğmesi görülünce onaylanır,
@@ -571,12 +579,31 @@ class Motor(
                 if (deneme) return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
                 if (!e.eylemEtkin(b)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi pasif.")
                 if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-                sonSayi = ogeSayisi.coerceAtLeast(1)
+                // "Tümünü temizle" ekrandakileri değil listenin hepsini siler: önce liste sonuna kadar
+                // kaydırılıp (yalnızca okuyarak) kayıtlar sayılır; günlük sınıra sığmıyorsa hiç başlanmaz.
+                if (!sayimBitti) {
+                    val once = sayilanlar.size
+                    e.ogeler().forEach { sayilanlar += satirAnahtari(it) }
+                    if (sayilanlar.size == once) sayimBos++ else sayimBos = 0
+                    val l = e.liste
+                    if (l != null && l.kaydirilabilir && sayimBos < 2 && kaydirma < KAYDIRMA_SINIRI) {
+                        kaydirma++
+                        return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
+                    }
+                    sayimBitti = true
+                }
+                val toplam = maxOf(sayilanlar.size, ogeSayisi, 1)
+                if (toplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
+                    "Listede $toplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
+                sonSayi = toplam
                 eylemSinir = b.sinir
                 eylemHedefSinir = e.tiklanabilirAta(b).sinir
                 eylemOnceSayi = e.eylemButonlari(tur).size
                 temizleAsama = 1
                 bekleme = 0
+                // Ana akıştaki gibi: silmeyi başlatabilecek dokunuştan önce say.
+                silinen += sonSayi
+                partiSilindi(sonSayi)
                 return dokun(e, b, u(300))
             }
             1 -> {
@@ -605,9 +632,7 @@ class Motor(
                     if (bekleme >= 20) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Liste temizlenmedi.")
                     return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
                 }
-                silinen += sonSayi
                 partiSayisi++
-                partiSilindi(sonSayi)
                 return dur(DurmaNedeni.LISTE_BOS)
             }
         }
