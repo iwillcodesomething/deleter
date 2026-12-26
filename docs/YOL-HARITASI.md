@@ -30,7 +30,7 @@ V1.1, V2.0–V2.3, V3 ve V4.1–V4.3 kodlandı, testleri geçiyor ve her biri ay
 Sonraki ekranları güvenle tanımak için gerçek ekran yapılarını toplamak.
 - Panelde **Ekranı kaydet**: yalnızca okur, hiçbir şeye dokunmaz; ekranın türünü tanır, maskeli dökümünü pakete ekler.
 - **Paketi gönder**: kaydedilen ekranlar tek dosya ("Tanı paketi") olarak paylaşılır. Kullanıcı adları, yorumlar, açıklamalar gizli.
-- Ekrem için 5 dakikalık liste: Hareketlerin altındaki 8 ekranı sırayla açıp kaydetmek ([TANI-PAKETI.md](TANI-PAKETI.md)).
+- Ekrem için ~4 dakikalık liste: V2 için gereken 6 ekranı sırayla açıp kaydetmek ([TANI-PAKETI.md](TANI-PAKETI.md)).
 
 Kabul ölçütü: döküm → ekran türü testleri, maskeleme testi, yalnızca okuma modunun hiçbir eylem yapmadığını gösteren test; CI yeşil.
 Tahmin: ~2–3 saat.
