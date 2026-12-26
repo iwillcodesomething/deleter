@@ -6,7 +6,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** "Takip edilenler" listesi: satırda ad ve "Takiptesin"; gizli hesaplarda onay penceresi. */
-class SahteTakip(val toplam: Int, val gizliHer: Int = 3, val calismaz: Boolean = false) {
+class SahteTakip(
+    val toplam: Int,
+    val gizliHer: Int = 3,
+    val calismaz: Boolean = false,
+    /** Gizli hesapta onay penceresi ancak bu kadar okuma sonra görünür. */
+    val onayGecikmesi: Int = 0,
+) {
+    private var bekleyenOnay: Int? = null
+    private var onaySayac = 0
     val takip = BooleanArray(toplam) { true }
     var ilk = 0
     var onayIcin: Int? = null
@@ -21,6 +29,7 @@ class SahteTakip(val toplam: Int, val gizliHer: Int = 3, val calismaz: Boolean =
     fun goruntu(): EkranAnalizi {
         no = 0
         roller.clear()
+        bekleyenOnay?.let { b -> if (onaySayac-- <= 0) { onayIcin = b; bekleyenOnay = null } }
         val baslik = d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 700, 200), "Takip edilenler")
         val satirlar = (ilk until minOf(toplam, ilk + 10)).mapIndexed { k, i ->
             val y = 300 + k * 180
@@ -60,7 +69,9 @@ class SahteTakip(val toplam: Int, val gizliHer: Int = 3, val calismaz: Boolean =
                         if (calismaz) return
                         val i = rol.substringAfter(':').toInt()
                         if (!takip[i]) return
-                        if (gizliHer > 0 && i % gizliHer == 0) onayIcin = i else takip[i] = false
+                        if (gizliHer > 0 && i % gizliHer == 0) {
+                            if (onayGecikmesi > 0) { bekleyenOnay = i; onaySayac = onayGecikmesi } else onayIcin = i
+                        } else takip[i] = false
                     }
                 }
             }
