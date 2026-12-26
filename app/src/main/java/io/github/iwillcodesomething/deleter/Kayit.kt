@@ -28,7 +28,7 @@ class Kayit(baglam: Context) {
             .putInt("gunSayi", i.gunSayi)
             .putLong("sonEngel", i.sonEngel)
             .putString("sonDurum", i.sonDurum)
-            .apply()
+            .commit() // hemen diske: parti sayıldıktan hemen sonra uygulama kapansa da bugünkü sayı kaybolmasın
     }
 
     var hiz: HizAyari
@@ -63,10 +63,6 @@ class Kayit(baglam: Context) {
         set(v) {
             p.edit().putString("sonDeneme", v).apply()
         }
-
-    fun engeliTemizle() {
-        yaz(ilerleme().copy(sonEngel = 0L))
-    }
 
     /** Toplamları sıfırlar; bugünkü sayı, son engel ve ayarlar kalır (bkz. [Ilerleme.toplamlariSifirla]). */
     fun sayaclariSifirla() {

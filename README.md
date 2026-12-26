@@ -42,14 +42,14 @@ Ayarlar (Deleter uygulamasında):
 
 ## Riskler
 
-- Instagram toplu silmeye resmî bir sınır yayımlamıyor. Çok hızlı silmek geçici **işlem engeline** yol açabilir. Deleter engeli görünce durur ve 24 saat beklemeni önerir.
+- Instagram toplu silmeye resmî bir sınır yayımlamıyor. Çok hızlı silmek geçici **işlem engeline** yol açabilir. Deleter engeli görünce durur ve 24 saat dolmadan yeniden silmeye başlamaz (bu bekleme kısaltılamaz).
 - Instagram yavaş yanıt verirse Deleter partiler arasındaki dinlenmeyi kendiliğinden uzatır; hiçbir zaman ayardakinden kısaltmaz.
 - Instagram arayüzünü sık değiştirir. Deleter bir ekranı tanımazsa hiçbir şeye dokunmadan durur.
 - Deleter yalnızca kendi telefonunda, kendi açık hesabında kullanılmak içindir.
 
 ## Sorun olursa
 
-Panelde **Tanı**'ya bas ve raporu paylaş. Rapor ekranın yapısını, son çalışmanın süre dökümünü ve sürümleri içerir; kullanıcı adları ve yorum metinleri gizlenir. Raporu bir [issue](https://github.com/iwillcodesomething/deleter/issues) olarak açabilirsin.
+Panelde **Tanı**'ya bas ve raporu paylaş. Birden fazla ekranı birlikte göndermek için her ekranda **Ekranı kaydet**'e, sonra **Paket**'e bas ([liste](docs/TANI-PAKETI.md)); kaydetmek hiçbir şeye dokunmaz. Rapor ekranın yapısını, son çalışmanın süre dökümünü ve sürümleri içerir; kullanıcı adları ve yorum metinleri gizlenir. Raporu bir [issue](https://github.com/iwillcodesomething/deleter/issues) olarak açabilirsin.
 
 ## Nasıl çalışır?
 
