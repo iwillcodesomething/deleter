@@ -13,6 +13,8 @@ class SahteTakip(
     /** Gizli hesapta onay penceresi ancak bu kadar okuma sonra görünür. */
     val onayGecikmesi: Int = 0,
 ) {
+    /** Başlığı değiştirir (başka bir ekrana geçilmiş gibi). */
+    var baslikYerine: String? = null
     private var bekleyenOnay: Int? = null
     private var onaySayac = 0
     val takip = BooleanArray(toplam) { true }
@@ -30,7 +32,7 @@ class SahteTakip(
         no = 0
         roller.clear()
         bekleyenOnay?.let { b -> if (onaySayac-- <= 0) { onayIcin = b; bekleyenOnay = null } }
-        val baslik = d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 700, 200), "Takip edilenler")
+        val baslik = d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 700, 200), baslikYerine ?: "Takip edilenler")
         val satirlar = (ilk until minOf(toplam, ilk + 10)).mapIndexed { k, i ->
             val y = 300 + k * 180
             d("satir:$i", "android.view.ViewGroup", Dikdortgen(0, y, 1080, y + 170), tik = true, c = listOf(
