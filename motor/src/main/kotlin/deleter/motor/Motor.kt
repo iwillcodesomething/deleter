@@ -166,6 +166,8 @@ class Motor(
     private var ilkKontrol = false
     /** Başlarken açık bulunan eski seçimi temizleme denemesi. */
     private var temizlemeDenemesi = 0
+    /** Parti başında ekran türü bilinmeden yapılan yeniden okuma. */
+    private var bilinmeyenOkuma = 0
     /** Seçilen sayının parti hedefini aştığı deneme sayısı. */
     private var asimDenemesi = 0
 
@@ -225,13 +227,53 @@ class Motor(
 
     private fun kalan(): Int = gunlukKalan - silinen
 
+    /** Bu türün Instagram ekranı. */
+    private val bizimEkran: EkranTuru = when (tur) {
+        Tur.BEGENI -> EkranTuru.BEGENILER
+        Tur.YORUM -> EkranTuru.YORUMLAR
+        Tur.HIKAYE_YANITI -> EkranTuru.HIKAYE_YANITLARI
+        Tur.DEGERLENDIRME -> EkranTuru.DEGERLENDIRMELER
+        Tur.ETIKET -> EkranTuru.ETIKETLER
+        Tur.CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI
+        Tur.ARAMA -> EkranTuru.SON_ARAMALAR
+    }
+
+    /**
+     * Seçimsiz akışlarda (Tümünü temizle, takipten çıkma) dokunmadan önce ekran denetimi: bizim ekransa
+     * null; başka bir türse dur; bilinmiyorsa kısa süre yeniden oku, sonra dur.
+     */
+    private fun ekranDenetle(e: EkranAnalizi): Adim? {
+        val t = EkranTanima.tur(e)
+        if (t == bizimEkran) { bilinmeyenOkuma = 0; return null }
+        if (t != EkranTuru.BILINMIYOR) return yanlisEkran(t)
+        if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
+        return yanlisEkran(null)
+    }
+
+    /** Ekranda başka bir türün başlığı mı var? (Seçim modunda başlık sayıya dönebilir; o zaman bilinmez.) */
+    private fun yabanciEkran(e: EkranAnalizi): EkranTuru? =
+        EkranTanima.tur(e).takeIf { it != bizimEkran && it != EkranTuru.BILINMIYOR }
+
+    private fun yanlisEkran(t: EkranTuru?): Adim.Dur =
+        dur(DurmaNedeni.YANLIS_EKRAN, if (t != null) "Açık ekran: ${t.ad}. Hiçbir şeye dokunmadım." else "Ekran tanınmadı. Hiçbir şeye dokunmadım.")
+
     private fun basla(e: EkranAnalizi): Adim {
         if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-        if (!ilkKontrol) {
-            val t = e.turTahmini()
-            if (t != tur && !e.secimModu(tur)) return dur(DurmaNedeni.YANLIS_EKRAN)
-            ilkKontrol = true
+        // Her parti başında ekran türü denetlenir: dinlenme sırasında başka bir ekrana geçilmiş olabilir.
+        val ekran = EkranTanima.tur(e)
+        if (ekran != bizimEkran) {
+            if (ekran != EkranTuru.BILINMIYOR) return yanlisEkran(ekran)
+            if (e.secimModu(tur) && e.iptalButonu != null) {
+                // Seçim modunda başlık sayıya dönmüş olabilir: seçimi kapatıp başlığa bak (silmez).
+                if (++temizlemeDenemesi > 3) return yanlisEkran(null)
+                return dokun(e, e.iptalButonu!!, u(400))
+            }
+            // Başlık geç çizilmiş olabilir: kısa süre yeniden oku, sonra dur.
+            if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
+            return yanlisEkran(null)
         }
+        bilinmeyenOkuma = 0
+        ilkKontrol = true
         partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
         secilen = 0
         gecis = null
@@ -315,6 +357,7 @@ class Motor(
             // Seçim modu kapandıysa bir öğeye dokunmak gönderiyi açabilir: dur.
             return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçim modu beklenmedik şekilde kapandı.")
         }
+        yabanciEkran(e)?.let { return yanlisEkran(it) }
         val ogeler = e.ogeler()
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
         val sayac = e.eylemSayisi(tur)
@@ -446,6 +489,7 @@ class Motor(
 
     private fun onayla(e: EkranAnalizi): Adim {
         if (!e.secimModu(tur)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onaydan önce seçim modu kapandı.")
+        yabanciEkran(e)?.let { return yanlisEkran(it) }
         val b = e.eylemButonu(tur)
         if (b == null || !e.eylemEtkin(b)) {
             bekleme++
@@ -579,6 +623,7 @@ class Motor(
                 if (deneme) return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
                 if (!e.eylemEtkin(b)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi pasif.")
                 if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+                ekranDenetle(e)?.let { return it }
                 // "Tümünü temizle" ekrandakileri değil listenin hepsini siler: önce liste sonuna kadar
                 // kaydırılıp (yalnızca okuyarak) kayıtlar sayılır; günlük sınıra sığmıyorsa hiç başlanmaz.
                 if (!sayimBitti) {
@@ -607,6 +652,7 @@ class Motor(
                 return dokun(e, b, u(300))
             }
             1 -> {
+                yabanciEkran(e)?.let { return yanlisEkran(it) }
                 val es = eylemSinir
                 val hs = eylemHedefSinir
                 val hepsi = e.eylemButonlari(tur)
