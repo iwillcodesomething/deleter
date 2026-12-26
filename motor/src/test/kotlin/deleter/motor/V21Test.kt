@@ -17,6 +17,8 @@ class SahteTakip(
     /** Gizli hesapta onay penceresi ancak bu kadar okuma sonra görünür. */
     val onayGecikmesi: Int = 0,
 ) {
+    /** Başlığı değiştirir (başka bir ekrana geçilmiş gibi). */
+    var baslikYerine: String? = null
     private var bekleyenOnay: Int? = null
     private var onaySayac = 0
     val takip = BooleanArray(toplam) { true }
@@ -46,7 +48,7 @@ class SahteTakip(
             son = k
             return EkranAnalizi(k)
         }
-        val baslik = d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 700, 200), "Takip edilenler")
+        val baslik = d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 700, 200), baslikYerine ?: "Takip edilenler")
         val gorunen = if (satirKalkar) (0 until toplam).filter { takip[it] } else (0 until toplam).toList()
         val satirlar = gorunen.drop(ilk).take(10).mapIndexed { k, i ->
             val y = 300 + k * 180
