@@ -33,6 +33,8 @@ class SahteInstagram(
 ) {
     private var bekleyenSilme = -1
     var secimModu = false
+    /** Başlığı değiştirir (kullanıcı dinlenme sırasında başka bir ekrana geçmiş gibi). */
+    var baslikYerine: String? = null
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
     var onayAcik = false
     var engel = false
@@ -53,7 +55,7 @@ class SahteInstagram(
         sayac = 0
         dugumler.clear()
         val ustCubuk = mutableListOf<UiDugum>()
-        val baslik = when (tur) {
+        val baslik = baslikYerine ?: when (tur) {
             Tur.BEGENI -> if (ingilizce) "Likes" else "Beğeniler"
             Tur.YORUM -> if (ingilizce) "Comments" else "Yorumlar"
         }
