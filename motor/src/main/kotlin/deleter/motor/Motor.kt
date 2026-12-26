@@ -501,8 +501,10 @@ class Motor(
         }
         sonSayi = n.coerceAtLeast(1)
         // V3: silinecekleri (ekranda tek olan açıklamalarıyla) not al; silmeden sonra listede kalmamalılar.
+        // Yalnızca gerçekten seçili (☑) görünenler: dokunulup tutmayanlar (kaçan dokunuş, Instagram'ın seçim
+        // sınırı) silinmeyecek ve listede kalacak; onları saymak doğrulamayı yanlış durdururdu.
         val gorunenAnahtarlar = gorunenAciklamalar(e)
-        silinecekler = dokunulanlar.filter { it.startsWith("a:") && it in gorunenAnahtarlar }.toSet()
+        silinecekler = e.ogeler().filter { e.seciliMi(it) }.map { "a:${aciklama(it)}" }.filter { it in gorunenAnahtarlar }.toSet()
         dogrulamaBekleme = 0
         // Silmeyi başlatabilecek dokunuştan hemen önce say: Durdur, ekranın kapanması, servisin kapanması
         // ya da engel uyarısı silme bitmeden gelse de bugünkü sayı Instagram'ın sildiğinin gerisinde kalmaz.

@@ -40,7 +40,7 @@ enum class EkranTuru(val ad: String, basliklar: List<String>, val uygulama: Uygu
 
     // V4.1 TikTok (telefonda doğrulanmadı)
     TIKTOK_PROFIL("TikTok profil", listOf("Edit profile", "Profili düzenle"), Uygulama.TIKTOK),
-    TIKTOK_BEGENILER("TikTok beğenilen videolar", listOf("Liked videos", "Beğenilen videolar", "Beğendiğin videolar", "Beğenilenler"), Uygulama.TIKTOK),
+    TIKTOK_BEGENILER("TikTok beğenilen videolar", listOf("Liked videos", "Liked", "Beğenilen videolar", "Beğendiğin videolar", "Beğenilenler", "Beğenilen"), Uygulama.TIKTOK),
     TIKTOK_FAVORILER("TikTok favoriler", listOf("Favorites", "Favoriler"), Uygulama.TIKTOK),
     TIKTOK_YENIDEN_PAYLASIMLAR("TikTok yeniden paylaşımlar", listOf("Reposts", "Yeniden paylaşımlar", "Yeniden gönderiler"), Uygulama.TIKTOK),
     TIKTOK_AYARLAR("TikTok ayarlar", listOf("Settings and privacy", "Ayarlar ve gizlilik"), Uygulama.TIKTOK),
@@ -91,19 +91,40 @@ object EkranTanima {
             else -> Unit
         }
         val listeIci = e.liste?.hepsi()?.map { it.no }?.toSet() ?: emptySet()
-        val yukseklik = kok.hepsi().maxOfOrNull { it.sinir.alt } ?: 0
+        val hepsi = kok.hepsi().toList()
+        val yukseklik = hepsi.maxOfOrNull { it.sinir.alt } ?: 0
+        val genislik = hepsi.maxOfOrNull { it.sinir.sag } ?: 0
         val ust = if (yukseklik > 0) yukseklik * 3 / 10 else Int.MAX_VALUE
-        val adaylar = kok.hepsi()
-            .filter { it.gorunur && it.no !in listeIci && it.sinir.ust < ust && it.sinir.gen > 0 }
-            // Sekmeli ekranlarda (X profili: Gönderiler | Yanıtlar | Beğeniler) seçili sekme önce gelir.
-            .sortedWith(compareBy({ if (it.secili) 0 else 1 }, { it.sinir.ust }))
-        for (d in adaylar) {
-            val t = EkranTuru.values().firstOrNull {
-                it.uygulama == uygulama && it.etiketler.isNotEmpty() && Etiketler.eslesir(d.etiket, it.etiketler)
-            }
-            if (t != null) return t
+        // Profil sekmeleri (TikTok, X) başlığın, butonların altında, ekranın ortasına yakın durabilir.
+        val sekmeSiniri = if (yukseklik > 0) yukseklik * 6 / 10 else Int.MAX_VALUE
+        val secili = seciliSekmeler(kok, genislik)
+        fun uyan(d: UiDugum): EkranTuru? = EkranTuru.values().firstOrNull {
+            it.uygulama == uygulama && it.etiketler.isNotEmpty() && Etiketler.eslesir(d.etiket, it.etiketler)
         }
+        val gorunen = hepsi.filter { it.gorunur && it.sinir.gen > 0 }
+        // 1) Seçili sekme (X profili: Gönderiler | Yanıtlar | Beğeniler; TikTok: Beğenilenler...). İşaret sekmenin
+        // kendisinde ya da yazıyı taşıyan üst düğümde olabilir; sekmeler kayan sayfanın içinde de olabilir
+        // (kullanıcı yazıları seçili olmaz).
+        for (d in gorunen.filter { it.no in secili && it.sinir.ust < sekmeSiniri }.sortedBy { it.sinir.ust }) uyan(d)?.let { return it }
+        // 2) Üstteki başlık; listenin içindeki kullanıcı yazıları sayılmaz.
+        for (d in gorunen.filter { it.no !in listeIci && it.sinir.ust < ust }.sortedBy { it.sinir.ust }) uyan(d)?.let { return it }
         return EkranTuru.BILINMIYOR
+    }
+
+    /**
+     * Seçili sekmelerin ve onların (en fazla 3 kat altındaki) çocuklarının numaraları. Ekranın yarısından
+     * geniş seçili düğümler (ör. bütün sayfa) sekme sayılmaz.
+     */
+    private fun seciliSekmeler(kok: UiDugum, genislik: Int): Set<Int> {
+        val sonuc = HashSet<Int>()
+        fun gez(d: UiDugum, kalan: Int) {
+            val sekme = d.secili && (genislik <= 0 || d.sinir.gen * 2 <= genislik)
+            val k = if (sekme) 3 else kalan
+            if (k >= 0 && (sekme || kalan >= 0)) sonuc += d.no
+            for (c in d.cocuklar) gez(c, k - 1)
+        }
+        gez(kok, -1)
+        return sonuc
     }
 }
 
