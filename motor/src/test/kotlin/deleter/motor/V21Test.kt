@@ -151,6 +151,7 @@ class V21Test {
         assertEquals(DurmaNedeni.ARAYUZ_TANINMADI, calistir(s, m).neden)
         assertEquals(0, s.cikilan)
         assertEquals(3, s.dokunus)
+        assertEquals(3, m.silinen, "dokunulan her satır sayılır; tutmasa da (fazla sayım güvenli yön)")
     }
 
     @Test

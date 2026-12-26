@@ -566,6 +566,9 @@ class Motor(
      * onaylanır; düğme "Takip et"e dönünce sayılır. Her hesaptan sonra dinlenilir; günlük sınır ayrıdır.
      * Denemede yalnızca düğmeler sayılır, hiçbir şeye dokunulmaz.
      */
+    /** Bu satırın onay penceresine basıldı mı (geç gelen pencere bir kez onaylanır). */
+    private var satirOnaylandi = false
+
     private fun satir(e: EkranAnalizi): Adim {
         if (e.hataVar) return dur(DurmaNedeni.HATA_TEKRAR)
         when (satirAsama) {
@@ -594,7 +597,12 @@ class Motor(
                 denenenSatirlar += satirAnahtari(e, hedef)
                 satirHedef = hedef.sinir
                 satirAsama = 1
+                satirOnaylandi = false
                 bekleme = 0
+                // Herkese açık hesapta bu dokunuş tek başına takipten çıkarır: doğrulamayı beklemeden say ki
+                // Durdur ya da ekranın kapanması günlük takip sınırını eksik bırakmasın.
+                silinen++
+                partiSilindi(1)
                 val (x, y) = e.dokunmaNoktasi(hedef)!!
                 return Adim.Dokun(e.tiklanabilirAta(hedef).no, x, y, tikla = false, sonraBekle = u(400))
             }
@@ -603,6 +611,7 @@ class Motor(
                 val onay = e.bul(Etiketler.TAKIBI_BIRAK).lastOrNull()
                 if (onay != null) {
                     satirAsama = 2
+                    satirOnaylandi = true
                     bekleme = 0
                     return dokun(e, onay, u(500))
                 }
@@ -616,7 +625,14 @@ class Motor(
     private fun satirDogrula(e: EkranAnalizi): Adim {
         val s = satirHedef
         val hala = s != null && e.listedeBul(tur.eylem).any { it.sinir == s }
-        val onayAcik = e.bul(Etiketler.TAKIBI_BIRAK).isNotEmpty()
+        val onaylar = e.bul(Etiketler.TAKIBI_BIRAK)
+        val onayAcik = onaylar.isNotEmpty()
+        if (onayAcik && !satirOnaylandi) {
+            // Gizli hesabın onay penceresi geç geldi: bu satır için bir kez onayla.
+            satirOnaylandi = true
+            bekleme = 0
+            return dokun(e, onaylar.last(), u(500))
+        }
         if (hala || onayAcik) {
             bekleme++
             if (bekleme < 10) return Adim.Bekle(u(250), tazeOku = bekleme >= 2)
@@ -626,12 +642,12 @@ class Motor(
             satirAsama = 0
             bekleme = 0
             if (ardArdaBasarisiz >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Takipten çıkma üç kez onaylanmadı.")
+            // Açık kalan onay penceresini kapatmadan sonraki satıra dokunma.
+            if (onayAcik) return e.iptalButonu?.let { dokun(e, it, u(500)) } ?: Adim.Geri(u(500))
             return Adim.Bekle(u(500))
         }
         ardArdaBasarisiz = 0
-        silinen++
         partiSayisi++
-        partiSilindi(1)
         satirAsama = 0
         bekleme = 0
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
