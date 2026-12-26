@@ -12,8 +12,17 @@
 - Tanı raporu ve paket: kullanıcı adları ve yorumlar gizli. Bir yorumda engel ya da hata ifadesi geçse bile yorumun kendisi gizli kalır.
 - Paket dosyası yalnızca paylaşma anında, salt okunur ve geçici izinle verilir; uygulama dışına kendiliğinden çıkmaz.
 
+## Güvenlik düzeltmeleri (1.0.0'da da vardı)
+- Instagram'da önceden açık kalmış bir seçim (ör. seçim sırasında Durdur'a basılmışsa) artık önce İptal ile temizlenir. 1.0.0 yeni partiyi eski seçimin üstüne ekleyip ikisini birlikte silebiliyor ve günlük sınırı aşabiliyordu.
+- Parti, silme düğmesine basıldığı anda bugünkü sayıya yazılır. Silme bitmeden Durdur'a basılsa, ekran kapansa ya da engel uyarısı gelse de silinenler sayılır (en kötü durumda sayı biraz fazla çıkar, hiçbir zaman eksik değil).
+- Seçilen sayı parti hedefini aşarsa (geç güncellenen sayaç) onaylamaz, partiyi baştan kurar.
+- Gelen arama, bildirim ya da sohbet balonu Instagram'ın üstündeyse ona dokunmaz; düğmenin üstü örtülüyse durur.
+- 24 saatlik engel beklemesi artık uygulamadan kaldırılamaz ("Engel uyarısını kaldır" düğmesi yok); ana ekran beklemenin ne zaman biteceğini gösterir. Deneme bu sürede de çalışır.
+- Tanı raporunda bilinen bir arayüz kelimesiyle başlayan ya da biten kişisel yazılar ("Sil bunu …" gibi) artık gizlenir; yalnızca tam arayüz yazıları açık kalır.
+- Sayaçlar diske hemen yazılır; parti sonrası uygulama kapansa da bugünkü sayı kaybolmaz.
+
 ## Değişmeyenler
-- Günlük sınır, 24 saatlik engel beklemesi ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (yeni sınır testleri).
+- Günlük sınır ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (sınır ve denetim testleri).
 - İnternet izni yok, şifre istemez.
 
 ## Bilinen sınırlar

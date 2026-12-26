@@ -22,12 +22,13 @@ class V3Test {
     }
 
     @Test
-    fun `silme listeye yansimazsa durur ve saymaz`() {
+    fun `silme listeye yansimazsa durur, parti yine de sayilir`() {
         val ig = SahteInstagram(toplam = 30, silmeYansimaz = true)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = hizli, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(70))
         val d = calistir(ig, m)
         assertEquals(DurmaNedeni.DOGRULANAMADI, d.neden, d.ayrinti)
-        assertEquals(0, m.silinen, "doğrulanmayan parti sayılmaz")
+        // Instagram silmiş de olabilir (liste geç yenilenir): günlük sınır için parti onayda sayılır (denetim, 26 Aralık).
+        assertEquals(10, m.silinen, "onaylanan parti sayılır, doğrulanamasa da")
     }
 
     @Test

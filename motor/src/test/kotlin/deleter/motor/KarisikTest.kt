@@ -74,7 +74,11 @@ class KarisikTest {
             assertFalse(ig.acilanGonderi, "seçim modu dışında kareye dokunuldu: $bilgi")
             if (k.deneme) assertEquals(0, ig.silinen, "denemede silindi: $bilgi")
             assertTrue(ig.silinen <= k.gunlukKalan, "günlük sınır aşıldı: $bilgi")
-            assertTrue(m.silinen <= ig.silinen, "motor silinmeyeni saydı: $bilgi")
+            // Parti onaya basılırken sayılır (denetim, 26 Aralık): motor hiç eksik saymaz, sınırın üstünde de saymaz;
+            // fazla sayım yalnızca durulan son partide (engel) olabilir.
+            assertTrue(m.silinen >= ig.silinen, "motor eksik saydı: $bilgi")
+            if (!k.deneme) assertTrue(m.silinen <= k.gunlukKalan, "motor sınırın üstünde saydı: $bilgi")
+            if (d.neden == DurmaNedeni.LISTE_BOS || d.neden == DurmaNedeni.GUNLUK_SINIR) assertEquals(ig.silinen, m.silinen, bilgi)
             if (engelGoruldu) assertEquals(DurmaNedeni.ENGEL, d.neden, bilgi)
             // Sahte Instagram her seçileni siliyor ve arayüzü bozuk değil: "tanımadım" ya da "doğrulanamadı"
             // ile durmak yanlış alarm olur (eskiden seçim sınırı ve tek kaçan dokunuş bunu yapıyordu).
