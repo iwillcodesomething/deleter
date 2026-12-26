@@ -1,4 +1,4 @@
-# Tanı paketi: 5 dakikalık ekran listesi
+# Tanı paketi: 4 dakikalık ekran listesi
 
 Amaç: Deleter'ın sonraki sürümlerde (V2) yeni etkinlik türlerini güvenle tanıması için Instagram'ın gerçek ekran yapılarını toplamak. **Hiçbir şey silinmez, hiçbir şeye dokunulmaz**: "Ekranı kaydet" ekranı yalnızca okur. Kullanıcı adları, yorumlar ve açıklamalar pakette gizlenir.
 
@@ -6,25 +6,27 @@ Amaç: Deleter'ın sonraki sürümlerde (V2) yeni etkinlik türlerini güvenle t
 1. Deleter'ın son sürümünü kur (aynı bağlantı).
 2. Instagram'ı aç: **Profil > ☰ > Hareketlerin**. Solda Deleter paneli çıkar.
 
-## Sırayla aç ve her birinde "Ekranı kaydet"e bas
-Panel her kayıttan sonra ekranı neye benzettiğini yazar (ör. "Ekran 3 kaydedildi: Hikâye yanıtları"). "Bilinmiyor" yazması sorun değil; paket bunun için.
+## Sırayla aç ve her birinde "Ekranı kaydet"e bas (6 ekran, ~4 dakika)
+Panel her kayıttan sonra ekranı neye benzettiğini yazar (ör. "Ekran 2 kaydedildi: Hikâye yanıtları"). "Bilinmiyor" yazması sorun değil; paket bunun için.
 
-1. **Hareketlerin** (ana menü)
-2. **Etkileşimler** (menü)
-3. Etkileşimler > **Hikaye yanıtları**
-4. Etkileşimler > **Değerlendirmeler**
-5. Etkileşimler > **Çıkartma yanıtları** (anket/test yanıtları)
-6. **Etiketler** (seni etiketledikleri; Hareketlerin altında nerede görürsen)
-7. **Son aramalar**
-8. **Gönderiler** (Hareketlerin > Fotoğraflar ve videolar > Gönderiler)
+**Seç** yazan adımlarda: Instagram'ın üstteki **Seç** düğmesine bas, **tek bir** öğeyi işaretle, sonra "Ekranı kaydet"e bas, ardından Instagram'da **İptal**'e bas. Alttaki Beğenmekten vazgeç / Kaldır / Sil / Arşivle düğmelerine **dokunma**. İşaretlemek hiçbir şeyi silmez.
+
+1. Hareketlerin > **Etkileşimler** (menünün kendisi; bütün tür adları buradan okunur)
+2. Etkileşimler > **Hikaye yanıtları**: Seç, bir öğe işaretle, kaydet, İptal
+3. Hareketlerin > **Son aramalar** (yalnızca aç ve kaydet; "Tümünü temizle"ye basma)
+4. Profil > ☰ > **Kaydedilenler** > **Tüm gönderiler**: Seç, bir öğe işaretle, kaydet, İptal
+5. Hareketlerin > Fotoğraflar ve videolar > **Gönderiler**: Seç, bir öğe işaretle, kaydet, İptal
+6. Profil > **Takip edilenler** listesi (yalnızca aç ve kaydet; "Takiptesin"e basma)
 
 Bir ekran sende yoksa ya da başka adla duruyorsa atla, yerine en yakınını kaydet. Listesi boş ekranlar da işe yarar.
 
+İsteğe bağlı (vakit olursa): Etkileşimler > **Değerlendirmeler**, **Çıkartma yanıtları**, **Etiketler**; her biri yalnızca aç ve kaydet.
+
 ## Gönder
-3. Paneldeki **Paket (8)** düğmesine bas, paylaşma penceresinden dosyayı gönder.
+3. Paneldeki **Paket (6)** düğmesine bas, paylaşma penceresinden dosyayı gönder.
 4. Gönderdikten sonra paketi silmek için **Paket**'e basılı tut.
 
-Yaklaşık süre: 5 dakika.
+Yaklaşık süre: 4 dakika (isteğe bağlılarla 5).
 
 ## TikTok (V4.1)
 Deleter paneli TikTok'ta da çıkar. Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket** çalışır.

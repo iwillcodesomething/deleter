@@ -8,7 +8,7 @@
 - Paneldeki **Ekranı kaydet**: açık ekranı yalnızca okur ve maskeli dökümünü pakete ekler. Dokunmaz, kaydırmaz, silmez.
 - **Paket (n)**: toplanan ekranları tek dosya olarak paylaşma penceresiyle gönderir. Basılı tutunca paket silinir.
 - Ekran türü tanıma: kaydedilen her ekran Beğeniler, Yorumlar, Hikâye yanıtları, Son aramalar gibi türlere ayrılır.
-- Hangi 8 ekranın kaydedileceği: [docs/TANI-PAKETI.md](https://github.com/iwillcodesomething/deleter/blob/main/docs/TANI-PAKETI.md).
+- Hangi 6 ekranın kaydedileceği (~4 dk): [docs/TANI-PAKETI.md](https://github.com/iwillcodesomething/deleter/blob/main/docs/TANI-PAKETI.md).
 - Tanı raporu ve paket: kullanıcı adları ve yorumlar gizli. Bir yorumda engel ya da hata ifadesi geçse bile yorumun kendisi gizli kalır.
 - Paket dosyası yalnızca paylaşma anında, salt okunur ve geçici izinle verilir; uygulama dışına kendiliğinden çıkmaz.
 
