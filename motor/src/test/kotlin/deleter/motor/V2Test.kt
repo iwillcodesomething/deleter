@@ -22,6 +22,8 @@ private fun calistir(goruntu: () -> EkranAnalizi, uygula: (Adim) -> Unit, m: Mot
 class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorulmaz: Boolean = false) {
     var onayAcik = false
     var dokunus = 0
+    /** Başlığı değiştirir (başka bir ekrana geçilmiş gibi). */
+    var baslikYerine: String? = null
     /** Listenin ekrandaki ilk satırı (kaydırınca ilerler). */
     var bas = 0
     private val roller = HashMap<Int, String>()
@@ -36,7 +38,7 @@ class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorul
         roller.clear()
         val temizle = if (ingilizce) "Clear all" else "Tümünü temizle"
         val ust = listOf(
-            d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 600, 200), if (ingilizce) "Recent searches" else "Son aramalar"),
+            d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 600, 200), baslikYerine ?: if (ingilizce) "Recent searches" else "Son aramalar"),
         )
         if (bas > maxOf(0, adet - 12)) bas = maxOf(0, adet - 12)
         val satirlar = (bas until minOf(adet, bas + 12)).map { i ->
