@@ -137,4 +137,77 @@ class DenetimTest {
         }
         assertEquals(s.cikilan, kayit, "Instagram'da çıkılan takip bugünkü sayıya yazılmalı")
     }
+
+    /** Denetim rutini (26 Aralık akşam): ekran türü yalnızca ilk partide denetleniyordu. */
+    @Test
+    fun `partiler arasinda baska ekrana gecilirse hicbir seye dokunmadan durur`() {
+        for (yeni in listOf("Gönderiler", "Hikâye yanıtları", "Beğeniler", "Reels", "Profil")) {
+            val ig = SahteInstagram(toplam = 100, tur = Tur.YORUM)
+            val m = Motor(Tur.YORUM, deneme = false, hiz = hizli, gunlukKalan = 1000, partiBoyutu = 20, rastgele = Random(8))
+            var d: Adim.Dur? = null
+            var dokunusDegisimSonrasi = 0
+            for (i in 0 until 20_000) {
+                if (m.partiSayisi == 1 && ig.baslikYerine == null) ig.baslikYerine = yeni
+                val a = m.adim(ig.goruntu())
+                if (a is Adim.Dur) { d = a; break }
+                if (ig.baslikYerine != null && (a is Adim.Dokun || a is Adim.Coklu)) dokunusDegisimSonrasi++
+                ig.uygula(a)
+            }
+            assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, "$yeni: ${d?.ayrinti}")
+            assertEquals(20, ig.silinen, "$yeni ekranında silinmemeli")
+            assertEquals(0, dokunusDegisimSonrasi, "$yeni ekranında hiçbir şeye dokunulmamalı")
+        }
+    }
+
+    @Test
+    fun `ekran ayni kaldikca cok partili akis bozulmaz`() {
+        for (tur in listOf(Tur.BEGENI, Tur.YORUM)) for (boy in listOf(10, 20, 100)) {
+            val ig = SahteInstagram(toplam = 95, tur = tur)
+            val m = Motor(tur, deneme = false, hiz = hizli, gunlukKalan = 1000, partiBoyutu = boy, rastgele = Random(9))
+            val d = calistir(ig, m)
+            assertEquals(DurmaNedeni.LISTE_BOS, d.neden, "$tur $boy: ${d.ayrinti}")
+            assertEquals(95, ig.silinen)
+        }
+    }
+
+    @Test
+    fun `tanida bilinen kelimeyle gelen uzun numara acik kalmaz`() {
+        for (y in listOf("Tamam 0532 123 45 67", "OK 05321234567", "Sil 12345678901", "İptal 4455 6677", "Seç 12 34 56")) {
+            assertTrue(Tani.maskele(y) != y, "açık kaldı: $y")
+        }
+        for (y in listOf("Beğenmekten Vazgeç (3)", "Unlike (12)", "Sil (100)")) assertEquals(y, Tani.maskele(y))
+    }
+
+    @Test
+    fun `tumunu temizle baska ekranda dokunmaz`() {
+        val s = SahteAramalar(adet = 9)
+        val m = Motor(Tur.ARAMA, deneme = false, hiz = hizli, gunlukKalan = 100, rastgele = Random(10))
+        // İlk okumada ekran doğrulanır; sonra başlık gider (başka ekrana geçilmiş gibi).
+        m.adim(s.goruntu())
+        s.baslikYerine = "Gönderiler"
+        var d: Adim.Dur? = null
+        for (i in 0 until 5_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+        assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, d?.ayrinti)
+        assertEquals(9, s.adet)
+        assertEquals(0, s.dokunus)
+    }
+
+    @Test
+    fun `takipten cikma baska ekranda dokunmaz`() {
+        val s = SahteTakip(toplam = 10, gizliHer = 0)
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(11))
+        var d: Adim.Dur? = null
+        var sonraDokunus = 0
+        for (i in 0 until 20_000) {
+            if (s.cikilan == 2 && s.baslikYerine == null) s.baslikYerine = "Kaydedilenler"
+            val a = m.adim(s.goruntu())
+            if (a is Adim.Dur) { d = a; break }
+            if (s.baslikYerine != null && a is Adim.Dokun) sonraDokunus++
+            s.uygula(a)
+        }
+        // V4.4'ten beri liste kapanınca satirEkranDisi de dokunmadan durur.
+        assertTrue(d?.neden == DurmaNedeni.YANLIS_EKRAN || d?.neden == DurmaNedeni.EKRANDAN_CIKILDI, "${d?.neden} ${d?.ayrinti}")
+        assertEquals(2, s.cikilan)
+        assertEquals(0, sonraDokunus)
+    }
 }
