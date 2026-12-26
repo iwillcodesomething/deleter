@@ -8,7 +8,11 @@ package deleter.motor
 object Tani {
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
-        if (Etiketler.eslesir(yazi, Etiketler.BILINEN, ekIzin = true)) return yazi
+        // Yalnızca tam eşleşme (sayı ve noktalama dışında): "Sil bunu Mehmet" gibi bilinen bir kelimeyle
+        // başlayan ya da biten kişisel yazılar açık kalmasın.
+        // Eşleşmede rakamlar atılır; "Tamam 0532 123 45 67" gibi telefon ya da kimlik numarası açık kalmasın:
+        // yalnızca tek ve kısa bir sayı (seçim sayacı, ör. "Unlike (12)") olan arayüz yazıları açık kalır.
+        if (Etiketler.eslesir(yazi, Etiketler.BILINEN) && kisaSayac(yazi)) return yazi
         // Uyarı yazısı bir yorumun içinde de geçebilir: yazının tamamı değil, yalnızca eşleşen bilinen ifade gösterilir.
         val n = Metin.normal(yazi)
         (Etiketler.ENGEL + Etiketler.HATA).firstOrNull { n.contains(it) }?.let { ifade ->
@@ -16,6 +20,13 @@ object Tani {
         }
         if (Metin.normal(yazi).let { it.contains("seçili") || it.contains("selected") }) return "‹seçim:${yazi.length}›"
         return "‹${yazi.length}›"
+    }
+
+    private val rakamGrubu = Regex("\\d+")
+
+    private fun kisaSayac(yazi: String): Boolean {
+        val gruplar = rakamGrubu.findAll(yazi).toList()
+        return gruplar.size <= 1 && gruplar.all { it.value.length <= 4 }
     }
 
     fun dokum(kok: UiDugum, enFazlaSatir: Int = 4000): String {

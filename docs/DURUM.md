@@ -1,5 +1,12 @@
 # Durum
 
+## 2026-12-22 — V1.1 Tanı paketi (dal `claude/v1-1-tani`)
+- Panelde **Ekranı kaydet**: ekranı yalnızca okur, türünü tanır (Hareketlerin, Etkileşimler, Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Etiketler, Çıkartma yanıtları, Son aramalar, Gönderiler, Reels, Hikâyeler, Kaydedilenler, Takip edilenler), maskeli dökümünü pakete ekler.
+- **Paket (n)**: kaydedilen ekranlar tek dosya olarak paylaşılır; basılı tutunca paket silinir. Dosya dışa kapalı bir sağlayıcıyla, yalnızca paylaşım sırasında okunabilir.
+- Ekran başlıkları (yalnızca Beğeniler telefonda doğrulandı) tanı dökümünde maskelenmiyor; kullanıcı yazıları maskeli.
+- 41 test geçiyor (7 yeni: gerçek döküm → tür, başlık tanıma, listedeki yazının başlık sayılmaması, maskeleme, hiçbir şeye dokunmama, paket sınırı).
+- Ekrem için liste: [TANI-PAKETI.md](TANI-PAKETI.md).
+
 ## 2026-12-20 — kalıcı imza
 - `KEYSTORE_PAROLA` secret'ı eklendi. Bu dal derlemesi kalıcı anahtarı üretip şifreli olarak `imza/deleter.keystore.enc` dosyasına koyar; bundan sonraki bütün sürümler aynı anahtarla imzalanır. Geçici imzalı sürümden geçerken eski uygulama bir kez kaldırılır.
 

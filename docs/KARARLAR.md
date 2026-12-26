@@ -6,7 +6,7 @@
 4. **Seçim modu doğrulanmadan dokunma yok.** Seç'e basınca seçim modu tanınmazsa motor durur; tahminle kareye dokunmak gönderiyi açıp yanlış yere (ör. beğen düğmesine) dokunmaya yol açabilirdi.
 5. **Onay yalnızca aynı eylem yazısıyla.** Onay penceresinde "Beğenmekten Vazgeç" / "Sil" görülmeden onaylanmaz. Soru cümleleri ("…vazgeçilsin mi?") düğme sayılmaz.
 6. **Hız varsayılanı Temkinli: 15–25 sn parti arası, 8 partide 3 dk mola, günde 300. Parti boyu ayrı bir ayar, varsayılan 100.** Seçim dokunuşları yalnızca telefondaki ekranı değiştirir, Instagram'a istek göndermez; bu yüzden kareler tek geçişte hızla seçilir, bekleme gerçek silmenin olduğu partiler arasındadır (0.1.5'te dokunuş başına 0,4–0,9 sn bekleme ve zorunlu 10'lu parti çok yavaş bulundu). Instagram sınır yayımlamıyor; topluluk deneyimi günde birkaç yüz işlemin üstünde geçici engel görüldüğünü söylüyor (doğrulanmadı). Normal (600/gün) ve Hızlı (1500/gün, riskli) seçilebilir.
-7. **İşlem engelinde dur, 24 saat uyar.** Engelden sonra Sil, 24 saat dolana ya da kullanıcı uygulamadan uyarıyı kaldırana kadar başlamaz. Deneme engellenmez.
+7. **İşlem engelinde dur, 24 saat uyar.** Engelden sonra Sil, 24 saat dolana kadar başlamaz; bu bekleme uygulamadan kaldırılamaz (1.1.0'dan beri). Deneme engellenmez.
 8. **Kullanıcı Instagram'dan çıkarsa dur.** Öndeki uygulama değişirse motor durur; başka bir uygulamaya dokunulmaz.
 9. **Sil iki basış ister** (5 sn içinde). Yanlışlıkla başlatmayı önler.
 10. **Yüzen panel çalışırken 50 dp'lik yuvarlak düğmeye küçülür** ve ekranın solunda, yüksekliğin %55'inde durur. Motor bu bölgeye düşen öğelere dokunmaz.

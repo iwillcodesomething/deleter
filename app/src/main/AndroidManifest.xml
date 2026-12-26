@@ -23,6 +23,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Tanı paketini paylaşmak için; dışa kapalı, yalnızca geçici okuma izniyle. -->
+        <provider
+            android:name=".PaketSaglayici"
+            android:authorities="${applicationId}.paket"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <service
             android:name=".TemizlikServisi"
             android:exported="true"

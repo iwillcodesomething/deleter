@@ -256,7 +256,8 @@ class MotorTest {
         val ig = SahteInstagram(toplam = 100, engelSonrasi = 20, kacanHer = 5, silmeGecikmesi = 3)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(23))
         assertEquals(DurmaNedeni.ENGEL, calistir(ig, m).neden)
-        assertEquals(20, m.silinen)
+        assertEquals(20, ig.silinen)
+        assertEquals(30, m.silinen, "engelin geldiği parti onayda sayılır")
     }
 
     @Test
@@ -281,12 +282,12 @@ class MotorTest {
     }
 
     @Test
-    fun `islem engeli gorunce durur ve engeli saymaz`() {
+    fun `islem engeli gorunce durur, engelin geldigi parti de sayilir`() {
         val ig = SahteInstagram(toplam = 100, engelSonrasi = 30)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = hizliTest, gunlukKalan = 1000, partiBoyutu = 10, rastgele = Random(7))
         assertEquals(DurmaNedeni.ENGEL, calistir(ig, m).neden)
         assertEquals(30, ig.silinen)
-        assertEquals(30, m.silinen)
+        assertEquals(40, m.silinen, "engelin geldiği parti onayda sayılır (fazla sayım güvenli yön)")
     }
 
     @Test

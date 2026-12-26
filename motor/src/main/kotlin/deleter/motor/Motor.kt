@@ -152,6 +152,12 @@ class Motor(
     private var eylemHedefSinir: Dikdortgen? = null
     private var eylemOnceSayi = 0
     private var ilkKontrol = false
+    /** Başlarken açık bulunan eski seçimi temizleme denemesi. */
+    private var temizlemeDenemesi = 0
+    /** Parti başında ekran türü bilinmeden yapılan yeniden okuma. */
+    private var bilinmeyenOkuma = 0
+    /** Seçilen sayının parti hedefini aştığı deneme sayısı. */
+    private var asimDenemesi = 0
 
     private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
 
@@ -208,13 +214,36 @@ class Motor(
 
     private fun kalan(): Int = gunlukKalan - silinen
 
+    /** Bu türün Instagram ekranı. */
+    private val bizimEkran: EkranTuru = when (tur) {
+        Tur.BEGENI -> EkranTuru.BEGENILER
+        Tur.YORUM -> EkranTuru.YORUMLAR
+    }
+
+    /** Ekranda başka bir türün başlığı mı var? (Seçim modunda başlık sayıya dönebilir; o zaman bilinmez.) */
+    private fun yabanciEkran(e: EkranAnalizi): EkranTuru? =
+        EkranTanima.tur(e).takeIf { it != bizimEkran && it != EkranTuru.BILINMIYOR }
+
+    private fun yanlisEkran(t: EkranTuru?): Adim.Dur =
+        dur(DurmaNedeni.YANLIS_EKRAN, if (t != null) "Açık ekran: ${t.ad}. Hiçbir şeye dokunmadım." else "Ekran tanınmadı. Hiçbir şeye dokunmadım.")
+
     private fun basla(e: EkranAnalizi): Adim {
         if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-        if (!ilkKontrol) {
-            val t = e.turTahmini()
-            if (t != tur && !e.secimModu(tur)) return dur(DurmaNedeni.YANLIS_EKRAN)
-            ilkKontrol = true
+        // Her parti başında ekran türü denetlenir: dinlenme sırasında başka bir ekrana geçilmiş olabilir.
+        val ekran = EkranTanima.tur(e)
+        if (ekran != bizimEkran) {
+            if (ekran != EkranTuru.BILINMIYOR) return yanlisEkran(ekran)
+            if (e.secimModu(tur) && e.iptalButonu != null) {
+                // Seçim modunda başlık sayıya dönmüş olabilir: seçimi kapatıp başlığa bak (silmez).
+                if (++temizlemeDenemesi > 3) return yanlisEkran(null)
+                return dokun(e, e.iptalButonu!!, u(400))
+            }
+            // Başlık geç çizilmiş olabilir: kısa süre yeniden oku, sonra dur.
+            if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
+            return yanlisEkran(null)
         }
+        bilinmeyenOkuma = 0
+        ilkKontrol = true
         partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
         secilen = 0
         gecis = null
@@ -228,10 +257,19 @@ class Motor(
         bosKaydirma = 0
         partiSorunu = false
         if (e.secimModu(tur)) {
+            if (e.secimVar(tur)) {
+                // Önceki bir çalışmadan ya da yarıda kalan bir partiden seçim açık kalmış. Üstüne seçip
+                // onaylamak eski seçimi de siler ve günlük sınırı aşar: önce İptal ile temizle.
+                if (++temizlemeDenemesi > 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Önceden açık kalan seçim temizlenemedi; silmeden durdum.")
+                val iptal = e.iptalButonu
+                return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+            }
+            temizlemeDenemesi = 0
             rapor = rapor.copy(secimModuAcildi = true)
             faz = Faz.SECILIYOR
             return seciliyor(e)
         }
+        temizlemeDenemesi = 0
         val sec = e.secButonu
         if (sec == null) {
             if (e.ogeler().isEmpty()) {
@@ -289,6 +327,7 @@ class Motor(
             // Seçim modu kapandıysa bir öğeye dokunmak gönderiyi açabilir: dur.
             return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçim modu beklenmedik şekilde kapandı.")
         }
+        yabanciEkran(e)?.let { return yanlisEkran(it) }
         val ogeler = e.ogeler()
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
         val sayac = e.eylemSayisi(tur)
@@ -420,6 +459,7 @@ class Motor(
 
     private fun onayla(e: EkranAnalizi): Adim {
         if (!e.secimModu(tur)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onaydan önce seçim modu kapandı.")
+        yabanciEkran(e)?.let { return yanlisEkran(it) }
         val b = e.eylemButonu(tur)
         if (b == null || !e.eylemEtkin(b)) {
             bekleme++
@@ -439,7 +479,18 @@ class Motor(
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
         }
+        if (n > partiHedef) {
+            // Sayaç hedefin üstünde (ör. geç güncellenen sayaç yüzünden fazladan dokunuş): onaylama, partiyi baştan kur.
+            if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilen sayı ($n) parti hedefini ($partiHedef) aştı; silmeden durdum.")
+            faz = Faz.BASLA
+            val iptal = e.iptalButonu
+            return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+        }
         sonSayi = n.coerceAtLeast(1)
+        // Silmeyi başlatabilecek dokunuştan hemen önce say: Durdur, ekranın kapanması, servisin kapanması
+        // ya da engel uyarısı silme bitmeden gelse de bugünkü sayı Instagram'ın sildiğinin gerisinde kalmaz.
+        silinen += sonSayi
+        partiSilindi(sonSayi)
         eylemSinir = b.sinir
         eylemHedefSinir = e.tiklanabilirAta(b).sinir
         eylemOnceSayi = e.eylemButonlari(tur).size
@@ -474,7 +525,7 @@ class Motor(
 
     private fun siliniyor(e: EkranAnalizi): Adim {
         if (e.hataVar) {
-            // Silme sonrası hata: sayma, baştan dene.
+            // Silme sonrası hata: parti onayda sayıldı (fazla sayım güvenli yöndedir); baştan dene.
             hataSayac++
             faz = Faz.BASLA
             if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
@@ -494,10 +545,9 @@ class Motor(
         }
         // Instagram silmeyi geç bitirdiyse sonraki dinlenmeyi uzat; sorunsuz partide eski hâline dön.
         if (bekleme >= YAVAS_SILME) uyum.instagramYavas() else if (!partiSorunu) uyum.temizParti()
-        silinen += sonSayi
         partiSayisi++
         hataSayac = 0
-        partiSilindi(sonSayi)
+        asimDenemesi = 0
         faz = Faz.BASLA
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
