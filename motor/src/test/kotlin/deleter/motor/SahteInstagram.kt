@@ -38,6 +38,8 @@ class SahteInstagram(
     private fun kimlik(i: Int): Int = idler.getOrElse(i) { 100_000 + i }
     private var bekleyenSilme = -1
     var secimModu = false
+    /** Başlığı değiştirir (kullanıcı dinlenme sırasında başka bir ekrana geçmiş gibi). */
+    var baslikYerine: String? = null
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
     var onayAcik = false
     var engel = false
@@ -58,7 +60,7 @@ class SahteInstagram(
         sayac = 0
         dugumler.clear()
         val ustCubuk = mutableListOf<UiDugum>()
-        val baslik = if (ingilizce) tur.enBaslik else tur.trBaslik
+        val baslik = baslikYerine ?: if (ingilizce) tur.enBaslik else tur.trBaslik
         if (!secimModu) {
             ustCubuk += UiDugum(yeniNo("baslik"), "android.widget.TextView", metin = baslik, sinir = Dikdortgen(150, 100, 600, 200))
             ustCubuk += UiDugum(yeniNo("sec"), "android.widget.Button", metin = if (ingilizce) "Select" else "Seç", tiklanabilir = true, sinir = Dikdortgen(880, 100, 1060, 200))
