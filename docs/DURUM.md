@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V2.3 Ekranlara kendiliğinden gitme (dal `claude/v2-3-gezinme`)
+- Panelde **Git**: Instagram'ın herhangi bir ekranından, Deleter'da seçilen hedefe gider (Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Çıkartma yanıtları, Etiketler, Son aramalar, Gönderiler, Reels, Kaydedilenler > Tüm gönderiler).
+- Her okumada yolun en ileri görünen adımına basar (Profil > Seçenekler > Hareketlerin > ...), yolun ortasından devam eder. Yalnızca yol üzerindeki gezinme yazılarına dokunur; bir yazı üç kez açılmazsa ya da yolun hiçbir adımı ekranda yoksa durur. Takip edilenler elle açılır.
+- 68 test geçiyor (5 yeni; Türkçe ve İngilizce menü ağacıyla).
+- **Doğrulanmadı:** menü yazıları (Seçenekler düğmesinin açıklaması, Fotoğraflar ve videolar) telefonda.
+
 ## 2026-12-22 — V2.2 Gönderiler: önce arşiv (dal `claude/v2-2-arsiv`)
 - Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir.
 - Kalıcı silme ayrı bir tür; varsayılan kapalı. Açmak için: (1) Deleter'da "Gönderileri kalıcı silmeye izin ver" kutusu, (2) açılan onay penceresinde "Evet, kalıcı sil", (3) panelde Sil'e iki kez basmak. Onay yoksa motor hiçbir şeye dokunmadan durur (testli).

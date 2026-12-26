@@ -17,6 +17,7 @@ import deleter.motor.Asama
 import deleter.motor.Dikdortgen
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
+import deleter.motor.Gezgin
 import deleter.motor.Motor
 import deleter.motor.Tani
 import deleter.motor.TaniPaketi
@@ -273,13 +274,68 @@ class TemizlikServisi : AccessibilityService() {
 
     fun durdur(neden: DurmaNedeni = DurmaNedeni.KULLANICI) {
         if (!calisiyor) return
+        if (gezgin != null) {
+            gezginBitir(Adim.Dur(neden))
+            return
+        }
         bitir(Adim.Dur(neden))
+    }
+
+    // ---- V2.3: hedef ekrana kendiliğinden gitme ----
+
+    private var gezgin: Gezgin? = null
+
+    /** Ayarlardaki hedef ekrana gider; yalnızca gezinme yazılarına dokunur, hiçbir şey silmez. */
+    fun git() {
+        if (calisiyor) return
+        val g = Gezgin(kayit.hedef)
+        if (!g.destekleniyor) {
+            mesaj("${kayit.hedef.ad} ekranına kendiliğinden gidilemiyor; elle aç.")
+            return
+        }
+        calismaNo++
+        gezgin = g
+        calisiyor = true
+        mesaj("${kayit.hedef.ad} ekranına gidiyorum. Durdurmak için kırmızı düğmeye bas.")
+        panel.yenile()
+        ana.postDelayed(dongu, 150)
+    }
+
+    private fun gezginAdimi(g: Gezgin) {
+        val kok = goruntu(true)
+        if (kok == null) {
+            gezginBitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
+            return
+        }
+        val a = g.adim(EkranAnalizi(kok, panel.bolge()))
+        when (a) {
+            is Adim.Dur -> gezginBitir(a)
+            else -> {
+                uygula(a)
+                ana.postDelayed(dongu, a.sonraBekle.coerceAtLeast(150))
+            }
+        }
+    }
+
+    private fun gezginBitir(d: Adim.Dur) {
+        gezgin = null
+        calisiyor = false
+        ana.removeCallbacks(dongu)
+        mesaj(buildString {
+            append(d.neden.mesaj)
+            if (d.ayrinti.isNotBlank()) append('\n').append(d.ayrinti)
+        })
+        panel.yenile()
     }
 
     /** Motorun son adımı ekranın baştan okunmasını istedi mi. */
     private var tazeIstendi = true
 
     private fun adimAt() {
+        gezgin?.let {
+            if (calisiyor) gezginAdimi(it)
+            return
+        }
         val m = motor ?: return
         if (!calisiyor) return
         val basla = System.currentTimeMillis()
