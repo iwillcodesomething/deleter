@@ -48,6 +48,14 @@ enum class EkranTuru(val ad: String, basliklar: List<String>, val uygulama: Uygu
     TIKTOK_IZLEME_GECMISI("TikTok izleme geçmişi", listOf("Watch history", "İzleme geçmişi"), Uygulama.TIKTOK),
     TIKTOK_YORUM_GECMISI("TikTok yorum geçmişi", listOf("Comment history", "Yorum geçmişi"), Uygulama.TIKTOK),
 
+    // V4.2 X (telefonda doğrulanmadı). X'te profil sekmeleri başlık gibi üstte durur.
+    X_PROFIL("X profil", listOf("Edit profile", "Profili düzenle"), Uygulama.X),
+    X_GONDERILER("X gönderiler", listOf("Posts", "Gönderiler", "Tweets", "Tweetler"), Uygulama.X),
+    X_YANITLAR("X yanıtlar", listOf("Replies", "Yanıtlar"), Uygulama.X),
+    X_BEGENILER("X beğeniler", listOf("Likes", "Beğeniler", "Beğenmeler"), Uygulama.X),
+    X_MEDYA("X medya", listOf("Media", "Medya"), Uygulama.X),
+    X_AYARLAR("X ayarlar", listOf("Settings and privacy", "Ayarlar ve gizlilik", "Settings & privacy"), Uygulama.X),
+
     BILINMIYOR("Bilinmiyor", emptyList());
 
     val etiketler: Set<String> = when {
@@ -78,7 +86,8 @@ object EkranTanima {
         val ust = if (yukseklik > 0) yukseklik * 3 / 10 else Int.MAX_VALUE
         val adaylar = kok.hepsi()
             .filter { it.gorunur && it.no !in listeIci && it.sinir.ust < ust && it.sinir.gen > 0 }
-            .sortedBy { it.sinir.ust }
+            // Sekmeli ekranlarda (X profili: Gönderiler | Yanıtlar | Beğeniler) seçili sekme önce gelir.
+            .sortedWith(compareBy({ if (it.secili) 0 else 1 }, { it.sinir.ust }))
         for (d in adaylar) {
             val t = EkranTuru.values().firstOrNull {
                 it.uygulama == uygulama && it.etiketler.isNotEmpty() && Etiketler.eslesir(d.etiket, it.etiketler)

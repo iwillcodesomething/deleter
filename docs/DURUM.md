@@ -1,5 +1,10 @@
 # Durum
 
+## 2026-12-22 — V4.2 X: tanı paketi (dal `claude/v4-2-x`)
+- Panel X'te de çıkıyor; silme ve Git kapalı, Ekranı kaydet ve Paket çalışır.
+- X ekranları: profil, gönderiler, yanıtlar, medya, beğeniler, ayarlar (TR + EN, doğrulanmadı). Sekmeli ekranlarda seçili sekme türü belirler.
+- Liste: [TANI-PAKETI.md](TANI-PAKETI.md#x-v42). 79 test geçiyor (3 yeni).
+
 ## 2026-12-22 — V4.1 TikTok: tanı paketi (dal `claude/v4-1-tiktok`)
 - Panel artık TikTok'ta da çıkıyor (başlıkta "Deleter · TikTok"). **Silme ve Git kapalı**; Ekranı kaydet ve Paket çalışır.
 - TikTok ekranları tanınıyor: profil, beğenilen videolar, favoriler, yeniden paylaşımlar, ayarlar, etkinlik merkezi, izleme geçmişi, yorum geçmişi (TR + EN, telefonda doğrulanmadı).
