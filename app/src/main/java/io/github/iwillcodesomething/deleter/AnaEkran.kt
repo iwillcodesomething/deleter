@@ -25,7 +25,7 @@ class AnaEkran : Activity() {
     private lateinit var servisDurumu: TextView
     private lateinit var ilerlemeYazi: TextView
     private lateinit var denemeYazi: TextView
-    private lateinit var engelDugmesi: Button
+    private lateinit var engelYazi: TextView
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -170,11 +170,9 @@ class AnaEkran : Activity() {
         kok.addView(ilerlemeYazi)
         denemeYazi = yazi("")
         kok.addView(denemeYazi)
-        engelDugmesi = dugme("Engel uyarısını kaldır") {
-            kayit.engeliTemizle()
-            yenile()
-        }
-        kok.addView(engelDugmesi)
+        // 24 saatlik engel beklemesi kısaltılamaz; yalnızca ne zaman biteceği gösterilir.
+        engelYazi = yazi("")
+        kok.addView(engelYazi)
         kok.addView(dugme("Toplamları sıfırla (bugünkü sınır ve engel beklemesi değişmez)") {
             kayit.sayaclariSifirla()
             yenile()
@@ -219,6 +217,10 @@ class AnaEkran : Activity() {
         }
         val d = kayit.sonDeneme
         denemeYazi.text = if (d.isBlank()) "Henüz deneme yapılmadı." else "Son deneme:\n$d"
-        engelDugmesi.visibility = if (i.engelBekleniyor(System.currentTimeMillis())) View.VISIBLE else View.GONE
+        if (i.engelBekleniyor(System.currentTimeMillis())) {
+            val bitis = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("tr")).format(java.util.Date(i.sonEngel + 24 * 3_600_000L))
+            engelYazi.text = "Instagram işlem engeli gösterdi. Silme $bitis'te yeniden açılır (deneme açık)."
+            engelYazi.visibility = View.VISIBLE
+        } else engelYazi.visibility = View.GONE
     }
 }

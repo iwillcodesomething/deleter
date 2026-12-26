@@ -230,7 +230,8 @@ class TemizlikServisi : AccessibilityService() {
         if (calisiyor) return
         val ilerleme = kayit.ilerleme()
         if (!deneme && ilerleme.engelBekleniyor(System.currentTimeMillis())) {
-            mesaj("Son işlem engelinden bu yana 24 saat geçmedi. Beklemen önerilir. Yine de başlamak istersen Deleter uygulamasından \"Engel uyarısını kaldır\"a bas.")
+            val bitis = SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(ilerleme.sonEngel + 24 * 3_600_000L))
+            mesaj("Son işlem engelinden bu yana 24 saat geçmedi. Silme $bitis'te yeniden açılır. Deneme yapabilirsin; hiçbir şey silmez.")
             return
         }
         val kok = goruntu()
@@ -383,14 +384,58 @@ class TemizlikServisi : AccessibilityService() {
                 ana.postDelayed(dongu, bekle)
             }
         }
-        when (adim) {
-            is Adim.Coklu -> cokluUygula(adim, no, devam)
-            is Adim.Kaydir -> kaydirAdimi(adim, no, devam)
+        // Gelen arama, bildirim ya da sohbet balonu Instagram'ın üstündeyse dokunuş ona gidebilir.
+        val ortu = ustundekiPencereler()
+        val adim2: Adim = when {
+            ortu.isEmpty() -> adim
+            adim is Adim.Dokun && ortu.any { it.second.contains(adim.x, adim.y) } -> {
+                bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Instagram'ın üstünde başka bir pencere (${ortu.first().first}) vardı; dokunmadan durdum."))
+                return
+            }
+            adim is Adim.Coklu -> {
+                // Üstü örtülü karelere dokunma; motor onları kaçan dokunuş sayıp yeniden dener.
+                val acik = adim.dokunuslar.filter { d -> ortu.none { it.second.contains(d.x, d.y) } }
+                if (acik.isEmpty() && adim.dokunuslar.isNotEmpty()) {
+                    bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Instagram'ın üstünde başka bir pencere (${ortu.first().first}) vardı; dokunmadan durdum."))
+                    return
+                }
+                adim.copy(dokunuslar = acik)
+            }
+            else -> adim
+        }
+        when (adim2) {
+            is Adim.Coklu -> cokluUygula(adim2, no, devam)
+            is Adim.Kaydir -> kaydirAdimi(adim2, no, devam)
             else -> {
-                uygula(adim)
+                uygula(adim2)
                 devam()
             }
         }
+    }
+
+    /**
+     * Instagram penceresinin üstünde duran başka uygulamaların ya da sistemin pencereleri (gelen arama
+     * bildirimi, sohbet balonu, klavye...): paket adı ve ekrandaki alanı. Instagram'ın kendi pencereleri
+     * (onay penceresi gibi) ve Deleter'ın paneli sayılmaz.
+     */
+    private fun ustundekiPencereler(): List<Pair<String, Rect>> {
+        val ws = try {
+            windows
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val ig = ws.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == INSTAGRAM }
+        val taban = ig.minOfOrNull { it.layer } ?: return emptyList()
+        val sonuc = ArrayList<Pair<String, Rect>>()
+        for (w in ws) {
+            if (w.layer <= taban || w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+            val paket = w.root?.packageName?.toString() ?: continue
+            if (paket == INSTAGRAM || paket == packageName) continue
+            val r = Rect()
+            w.getBoundsInScreen(r)
+            if (!r.isEmpty) sonuc += paket to r
+        }
+        return sonuc
     }
 
     private fun secimSuresiniIzle(m: Motor) {
