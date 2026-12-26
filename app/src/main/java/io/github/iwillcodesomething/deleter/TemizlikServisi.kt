@@ -242,6 +242,10 @@ class TemizlikServisi : AccessibilityService() {
             mesaj(DurmaNedeni.YANLIS_EKRAN.mesaj)
             return
         }
+        if (!deneme && !tur.dogrulandi && !kayit.deneysel) {
+            mesaj("${tur.trBaslik} ekranı telefonda henüz doğrulanmadı. Dene güvenle çalışır; silmek için Deleter uygulamasında \"Deneysel türlerde silmeye izin ver\"i aç.")
+            return
+        }
         val hiz = kayit.hiz
         val kalan = ilerleme.gunlukKalan(hiz, Kayit.bugun())
         calismaNo++

@@ -53,10 +53,7 @@ class SahteInstagram(
         sayac = 0
         dugumler.clear()
         val ustCubuk = mutableListOf<UiDugum>()
-        val baslik = when (tur) {
-            Tur.BEGENI -> if (ingilizce) "Likes" else "Beğeniler"
-            Tur.YORUM -> if (ingilizce) "Comments" else "Yorumlar"
-        }
+        val baslik = if (ingilizce) tur.enBaslik else tur.trBaslik
         if (!secimModu) {
             ustCubuk += UiDugum(yeniNo("baslik"), "android.widget.TextView", metin = baslik, sinir = Dikdortgen(150, 100, 600, 200))
             ustCubuk += UiDugum(yeniNo("sec"), "android.widget.Button", metin = if (ingilizce) "Select" else "Seç", tiklanabilir = true, sinir = Dikdortgen(880, 100, 1060, 200))
@@ -86,10 +83,7 @@ class SahteInstagram(
         }
         val liste = UiDugum(yeniNo("liste"), "androidx.recyclerview.widget.RecyclerView", kaydirilabilir = true, sinir = Dikdortgen(0, listeUst, ekranGen, listeAlt), cocuklar = ogeDugumleri)
         val altCubuk = mutableListOf<UiDugum>()
-        val eylemAdi = when (tur) {
-            Tur.BEGENI -> if (ingilizce) "Unlike" else "Beğenmekten Vazgeç"
-            Tur.YORUM -> if (ingilizce) "Delete" else "Sil"
-        }
+        val eylemAdi = if (ingilizce) tur.enEylem else tur.trEylem
         if (secimModu) {
             altCubuk += UiDugum(yeniNo("eylem"), "android.widget.Button", metin = "$eylemAdi (${secili.size})", tiklanabilir = true, etkin = secili.isNotEmpty(), sinir = Dikdortgen(0, 2150, ekranGen, 2300))
         }

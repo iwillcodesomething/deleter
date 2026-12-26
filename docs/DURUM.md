@@ -1,5 +1,14 @@
 # Durum
 
+## 2026-12-22 — V2.0 Etkileşimler (dal `claude/v2-0-etkilesimler`)
+- Yeni türler: hikâye yanıtları, değerlendirmeler, etiketler (eylem "Etiketleri kaldır"), çıkartma yanıtları — aynı seç > sil > onayla akışıyla; son aramalar — tek "Tümünü temizle" düğmesi ve onayla.
+- Bu ekranlar telefonda doğrulanmadı: **deneysel**. Dene her zaman çalışır ve hiçbir şey silmez; Sil yalnızca Deleter'da "Deneysel türlerde silmeye izin ver" açıksa (varsayılan kapalı).
+- Ekran türü, başlıklardan yalnızca biri görünüyorsa belirlenir (Etkileşimler menüsü gibi çok başlıklı ekranlarda başlamaz).
+- V2 türleri "Silinen diğer" sayacında; günlük sınır bütün türler için ortak.
+- V2 ve sonrası dalların derlemeleri ön sürüm olarak, kendi bağlantılarıyla yayınlanıyor; sabit bağlantı V1/V1.1'de kalıyor.
+- 51 test geçiyor (10 yeni).
+- **Doğrulanmadı:** bu beş ekranın gerçek yazıları ve düzeni; Tanı paketi gelince gerçek dökümlerle düzeltilecek.
+
 ## 2026-12-22 — V1.1 Tanı paketi (dal `claude/v1-1-tani`)
 - Panelde **Ekranı kaydet**: ekranı yalnızca okur, türünü tanır (Hareketlerin, Etkileşimler, Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Etiketler, Çıkartma yanıtları, Son aramalar, Gönderiler, Reels, Hikâyeler, Kaydedilenler, Takip edilenler), maskeli dökümünü pakete ekler.
 - **Paket (n)**: kaydedilen ekranlar tek dosya olarak paylaşılır; basılı tutunca paket silinir. Dosya dışa kapalı bir sağlayıcıyla, yalnızca paylaşım sırasında okunabilir.

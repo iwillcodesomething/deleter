@@ -43,7 +43,7 @@ object EkranTanima {
         when (e.turTahmini()) {
             Tur.BEGENI -> return EkranTuru.BEGENILER
             Tur.YORUM -> return EkranTuru.YORUMLAR
-            null -> Unit
+            else -> Unit
         }
         val listeIci = e.liste?.hepsi()?.map { it.no }?.toSet() ?: emptySet()
         val yukseklik = kok.hepsi().maxOfOrNull { it.sinir.alt } ?: 0

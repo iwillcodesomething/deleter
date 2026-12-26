@@ -39,7 +39,13 @@ fi
 GERCEK=$(gh release list --limit 100 --json tagName,isPrerelease \
   --jq '[.[] | select((.tagName | startswith("v")) and (.isPrerelease | not))] | length')
 
-if [ "$GERCEK" -gt 0 ]; then
+# V2 ve sonrası geliştirme dalları sabit bağlantıyı değiştirmez: ön sürüm, kendi bağlantısıyla.
+GELISTIRME=0
+case "${GITHUB_REF_NAME}" in
+  claude/v2*|claude/v3*|claude/v4*) GELISTIRME=1 ;;
+esac
+
+if [ "$GERCEK" -gt 0 ] || [ "$GELISTIRME" -eq 1 ]; then
   gh release create "$ETIKET" "$RUNNER_TEMP/deleter.apk" \
     --target "$GITHUB_SHA" \
     --title "Deleter ${SURUM} (geliştirme)" \
