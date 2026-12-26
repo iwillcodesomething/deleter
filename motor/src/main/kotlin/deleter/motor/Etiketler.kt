@@ -83,6 +83,8 @@ object Etiketler {
     val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + KAYDEDILENDEN_KALDIR +
         KAYDEDILEN_EK_BASLIK + TAKIPTESIN + TAKIBI_BIRAK + TAKIP_ET + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
         kume("Your activity", "Hareketlerin", "Interactions", "Etkileşimler", "Select all", "Tümünü seç") +
+        // Telefonda görülen sıralama/süzgeç açıklamaları (Tanı tam eşleşme ister).
+        kume("Tüm tarihler, tarihe göre filtrele", "Newest to oldest, sort order") +
         EkranTuru.TUM_BASLIKLAR
 
     /** Kısa bir yazı bu kümeden bir etikete denk mi? Ön/son ek izinliyse "Unlike (3)" gibi biçimleri de tutar. */

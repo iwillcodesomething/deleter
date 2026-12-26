@@ -8,7 +8,9 @@ package deleter.motor
 object Tani {
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
-        if (Etiketler.eslesir(yazi, Etiketler.BILINEN, ekIzin = true)) return yazi
+        // Yalnızca tam eşleşme (sayı ve noktalama dışında): "Sil bunu Mehmet" gibi bilinen bir kelimeyle
+        // başlayan ya da biten kişisel yazılar açık kalmasın.
+        if (Etiketler.eslesir(yazi, Etiketler.BILINEN)) return yazi
         // Uyarı yazısı bir yorumun içinde de geçebilir: yazının tamamı değil, yalnızca eşleşen bilinen ifade gösterilir.
         val n = Metin.normal(yazi)
         (Etiketler.ENGEL + Etiketler.HATA).firstOrNull { n.contains(it) }?.let { ifade ->

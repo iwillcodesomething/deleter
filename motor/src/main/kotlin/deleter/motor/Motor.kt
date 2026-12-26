@@ -170,6 +170,10 @@ class Motor(
     private var eylemHedefSinir: Dikdortgen? = null
     private var eylemOnceSayi = 0
     private var ilkKontrol = false
+    /** Başlarken açık bulunan eski seçimi temizleme denemesi. */
+    private var temizlemeDenemesi = 0
+    /** Seçilen sayının parti hedefini aştığı deneme sayısı. */
+    private var asimDenemesi = 0
 
     private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
 
@@ -248,10 +252,19 @@ class Motor(
         bosKaydirma = 0
         partiSorunu = false
         if (e.secimModu(tur)) {
+            if (e.secimVar(tur)) {
+                // Önceki bir çalışmadan ya da yarıda kalan bir partiden seçim açık kalmış. Üstüne seçip
+                // onaylamak eski seçimi de siler ve günlük sınırı aşar: önce İptal ile temizle.
+                if (++temizlemeDenemesi > 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Önceden açık kalan seçim temizlenemedi; silmeden durdum.")
+                val iptal = e.iptalButonu
+                return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+            }
+            temizlemeDenemesi = 0
             rapor = rapor.copy(secimModuAcildi = true)
             faz = Faz.SECILIYOR
             return seciliyor(e)
         }
+        temizlemeDenemesi = 0
         val sec = e.secButonu
         if (sec == null) {
             if (e.ogeler().isEmpty()) {
@@ -459,7 +472,18 @@ class Motor(
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
         }
+        if (n > partiHedef) {
+            // Sayaç hedefin üstünde (ör. geç güncellenen sayaç yüzünden fazladan dokunuş): onaylama, partiyi baştan kur.
+            if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilen sayı ($n) parti hedefini ($partiHedef) aştı; silmeden durdum.")
+            faz = Faz.BASLA
+            val iptal = e.iptalButonu
+            return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+        }
         sonSayi = n.coerceAtLeast(1)
+        // Silmeyi başlatabilecek dokunuştan hemen önce say: Durdur, ekranın kapanması, servisin kapanması
+        // ya da engel uyarısı silme bitmeden gelse de bugünkü sayı Instagram'ın sildiğinin gerisinde kalmaz.
+        silinen += sonSayi
+        partiSilindi(sonSayi)
         eylemSinir = b.sinir
         eylemHedefSinir = e.tiklanabilirAta(b).sinir
         eylemOnceSayi = e.eylemButonlari(tur).size
@@ -494,7 +518,7 @@ class Motor(
 
     private fun siliniyor(e: EkranAnalizi): Adim {
         if (e.hataVar) {
-            // Silme sonrası hata: sayma, baştan dene.
+            // Silme sonrası hata: parti onayda sayıldı (fazla sayım güvenli yöndedir); baştan dene.
             hataSayac++
             faz = Faz.BASLA
             if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
@@ -514,10 +538,9 @@ class Motor(
         }
         // Instagram silmeyi geç bitirdiyse sonraki dinlenmeyi uzat; sorunsuz partide eski hâline dön.
         if (bekleme >= YAVAS_SILME) uyum.instagramYavas() else if (!partiSorunu) uyum.temizParti()
-        silinen += sonSayi
         partiSayisi++
         hataSayac = 0
-        partiSilindi(sonSayi)
+        asimDenemesi = 0
         faz = Faz.BASLA
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
@@ -620,6 +643,14 @@ class Motor(
     // ---- "Tümünü temizle" ekranları (Son aramalar) ----
 
     private var temizleAsama = 0
+    /** "Tümünü temizle" öncesi sayılan kayıtlar (satır yazılarıyla). */
+    private val sayilanlar = HashSet<String>()
+    private var sayimBitti = false
+    private var sayimBos = 0
+
+    private fun satirAnahtari(o: UiDugum): String =
+        o.hepsi().mapNotNull { (it.metin ?: it.aciklama)?.trim()?.takeIf { t -> t.isNotEmpty() } }.joinToString("|")
+            .ifEmpty { "b:${o.sinir.anahtar()}" }
 
     /**
      * Seçim yok: tek "Tümünü temizle" düğmesine basılır, aynı yazılı onay düğmesi görülünce onaylanır,
@@ -647,12 +678,31 @@ class Motor(
                 if (deneme) return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
                 if (!e.eylemEtkin(b)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi pasif.")
                 if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-                sonSayi = ogeSayisi.coerceAtLeast(1)
+                // "Tümünü temizle" ekrandakileri değil listenin hepsini siler: önce liste sonuna kadar
+                // kaydırılıp (yalnızca okuyarak) kayıtlar sayılır; günlük sınıra sığmıyorsa hiç başlanmaz.
+                if (!sayimBitti) {
+                    val once = sayilanlar.size
+                    e.ogeler().forEach { sayilanlar += satirAnahtari(it) }
+                    if (sayilanlar.size == once) sayimBos++ else sayimBos = 0
+                    val l = e.liste
+                    if (l != null && l.kaydirilabilir && sayimBos < 2 && kaydirma < KAYDIRMA_SINIRI) {
+                        kaydirma++
+                        return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
+                    }
+                    sayimBitti = true
+                }
+                val toplam = maxOf(sayilanlar.size, ogeSayisi, 1)
+                if (toplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
+                    "Listede $toplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
+                sonSayi = toplam
                 eylemSinir = b.sinir
                 eylemHedefSinir = e.tiklanabilirAta(b).sinir
                 eylemOnceSayi = e.eylemButonlari(tur).size
                 temizleAsama = 1
                 bekleme = 0
+                // Ana akıştaki gibi: silmeyi başlatabilecek dokunuştan önce say.
+                silinen += sonSayi
+                partiSilindi(sonSayi)
                 return dokun(e, b, u(300))
             }
             1 -> {
@@ -681,9 +731,7 @@ class Motor(
                     if (bekleme >= 20) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Liste temizlenmedi.")
                     return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
                 }
-                silinen += sonSayi
                 partiSayisi++
-                partiSilindi(sonSayi)
                 return dur(DurmaNedeni.LISTE_BOS)
             }
         }
