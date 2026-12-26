@@ -105,7 +105,7 @@ class SinirTest {
             val d = calistir(ig, m)
             assertEquals(DurmaNedeni.ENGEL, d.neden, "engel $sinir")
             assertTrue(ig.silinen <= sinir, "engel $sinir: ${ig.silinen} silindi")
-            assertTrue(m.silinen <= ig.silinen)
+            assertTrue(m.silinen >= ig.silinen, "Instagram'ın sildiği sayılmalı")
         }
     }
 
@@ -141,7 +141,11 @@ class SinirTest {
             assertFalse(ig.acilanGonderi, "seçim modu dışında kareye dokunuldu: $bilgi")
             if (deneme) assertEquals(0, ig.silinen, "denemede silindi: $bilgi")
             assertTrue(ig.silinen <= kalan, "günlük sınır aşıldı: $bilgi")
-            assertTrue(m.silinen <= ig.silinen, "motor fazla saydı: $bilgi")
+            // Parti onaya basıldığı anda sayılır: motor hiçbir zaman eksik saymaz; fazla sayım ancak
+            // durulan son partide (engel, hata) olur ve günlük sınırı da aşmaz.
+            assertTrue(m.silinen >= ig.silinen, "motor eksik saydı: $bilgi")
+            if (!deneme) assertTrue(m.silinen <= kalan, "motor sınırın üstünde saydı: $bilgi")
+            if (dur.neden == DurmaNedeni.LISTE_BOS || dur.neden == DurmaNedeni.GUNLUK_SINIR) assertEquals(ig.silinen, m.silinen, bilgi)
             if (engelGoruldu) assertEquals(DurmaNedeni.ENGEL, dur.neden, bilgi)
             assertFalse(dur.neden == DurmaNedeni.ARAYUZ_TANINMADI, "yanlış alarm: $bilgi")
         }

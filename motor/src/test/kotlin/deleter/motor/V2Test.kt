@@ -22,6 +22,8 @@ private fun calistir(goruntu: () -> EkranAnalizi, uygula: (Adim) -> Unit, m: Mot
 class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorulmaz: Boolean = false) {
     var onayAcik = false
     var dokunus = 0
+    /** Listenin ekrandaki ilk satırı (kaydırınca ilerler). */
+    var bas = 0
     private val roller = HashMap<Int, String>()
     private var no = 0
     private var son: UiDugum? = null
@@ -36,8 +38,9 @@ class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorul
         val ust = listOf(
             d("baslik", "android.widget.TextView", Dikdortgen(150, 100, 600, 200), if (ingilizce) "Recent searches" else "Son aramalar"),
         )
-        val satirlar = (0 until minOf(adet, 12)).map { i ->
-            val y = 400 + i * 140
+        if (bas > maxOf(0, adet - 12)) bas = maxOf(0, adet - 12)
+        val satirlar = (bas until minOf(adet, bas + 12)).map { i ->
+            val y = 400 + (i - bas) * 140
             d("satir", "android.view.ViewGroup", Dikdortgen(0, y, 1080, y + 130), tik = true, c = listOf(
                 d("ad", "android.widget.TextView", Dikdortgen(150, y + 20, 800, y + 110), "arama.$i"),
             ))
@@ -58,6 +61,7 @@ class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorul
     }
 
     fun uygula(a: Adim) {
+        if (a is Adim.Kaydir) { bas = minOf(bas + 8, maxOf(0, adet - 12)); return }
         val dok = (a as? Adim.Dokun) ?: return
         dokunus++
         val k = son ?: return
