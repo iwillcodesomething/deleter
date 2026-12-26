@@ -16,6 +16,8 @@ enum class Tur(
     val enEylem: String,
     val dogrulandi: Boolean,
     val tumunuTemizle: Boolean = false,
+    /** Seçim yok: her satırdaki düğmeye tek tek basılır (takipten çıkma). Ayrı ve düşük günlük sınır. */
+    val satirEylemi: Boolean = false,
 ) {
     BEGENI("beğeni", "Beğeniler", "Likes", "Beğenmekten Vazgeç", "Unlike", true),
     YORUM("yorum", "Yorumlar", "Comments", "Sil", "Delete", true),
@@ -24,6 +26,8 @@ enum class Tur(
     ETIKET("etiket", "Etiketler", "Tags", "Etiketleri kaldır", "Remove tags", false),
     CIKARTMA("çıkartma yanıtı", "Çıkartma yanıtları", "Sticker responses", "Sil", "Delete", false),
     ARAMA("son arama", "Son aramalar", "Recent searches", "Tümünü temizle", "Clear all", false, tumunuTemizle = true),
+    KAYDEDILEN("kaydedilen", "Kaydedilenler", "Saved", "Kaydedilenlerden kaldır", "Remove from saved", false),
+    TAKIP("takip", "Takip edilenler", "Following", "Takiptesin", "Following", false, satirEylemi = true),
     ;
 
     /** Ekran başlığı yazıları. */
@@ -36,6 +40,8 @@ enum class Tur(
             ETIKET -> EkranTuru.ETIKETLER.etiketler
             CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI.etiketler
             ARAMA -> EkranTuru.SON_ARAMALAR.etiketler
+            KAYDEDILEN -> EkranTuru.KAYDEDILENLER.etiketler + Etiketler.KAYDEDILEN_EK_BASLIK
+            TAKIP -> EkranTuru.TAKIP.etiketler
         }
 
     /** Seçilenlere uygulanan eylem düğmesinin yazıları. */
@@ -44,6 +50,8 @@ enum class Tur(
             BEGENI -> Etiketler.BEGENI_KALDIR
             ETIKET -> Etiketler.ETIKET_KALDIR
             ARAMA -> Etiketler.TUMUNU_TEMIZLE
+            KAYDEDILEN -> Etiketler.KAYDEDILENDEN_KALDIR
+            TAKIP -> Etiketler.TAKIPTESIN
             else -> Etiketler.SIL
         }
 }
@@ -75,7 +83,8 @@ class EkranAnalizi(
 
     /** Liste değil, ekranın iskeleti olduğunu gösteren yazılar (alt çubuktaki eylem düğmesi, Seç, başlık). */
     private val iskeletEtiketleri: Set<String> =
-        Etiketler.SEC + Tur.values().flatMap { it.baslik + it.eylem }
+        // Satır eylemli türlerin yazıları ("Takiptesin") listenin içinde de durur; iskelet sayılmaz.
+        Etiketler.SEC + Tur.values().filter { !it.satirEylemi }.flatMap { it.baslik + it.eylem }
 
     /** Kullanıcının kendi yorum yazıları yanlış alarm vermesin diye yalnızca düğme/tıklanabilir düğümlere bakılır. */
     private fun iskeletDugumu(d: UiDugum): Boolean =
@@ -138,6 +147,10 @@ class EkranAnalizi(
     /** Uyarı yazıları yalnızca listenin dışında aranır; kullanıcının kendi yorumları yanlış alarm vermesin. */
     val engelVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.ENGEL) || Etiketler.icerir(it.aciklama, Etiketler.ENGEL)) }
     val hataVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.HATA) || Etiketler.icerir(it.aciklama, Etiketler.HATA)) }
+
+    /** Listenin içindeki, yazısı kümeyle eşleşen düğümler (ör. satırlardaki "Takiptesin" düğmeleri). */
+    fun listedeBul(kume: Set<String>): List<UiDugum> =
+        tum.filter { d -> d.no in listeIci && (Etiketler.eslesir(d.metin, kume) || Etiketler.eslesir(d.aciklama, kume)) }
 
     val secButonu: UiDugum? get() = bul(Etiketler.SEC).firstOrNull()
     val iptalButonu: UiDugum? get() = bul(Etiketler.IPTAL).firstOrNull()

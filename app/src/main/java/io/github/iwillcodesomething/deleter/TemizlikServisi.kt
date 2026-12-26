@@ -247,7 +247,7 @@ class TemizlikServisi : AccessibilityService() {
             return
         }
         val hiz = kayit.hiz
-        val kalan = ilerleme.gunlukKalan(hiz, Kayit.bugun())
+        val kalan = ilerleme.gunlukKalan(hiz, Kayit.bugun(), tur)
         calismaNo++
         oncekiFaz = null
         sonSecimOzeti = ""

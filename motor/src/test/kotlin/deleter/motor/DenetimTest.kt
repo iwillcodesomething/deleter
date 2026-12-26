@@ -111,4 +111,30 @@ class DenetimTest {
             assertEquals(adet, kayit, "$adet aramanın hepsi sayılmalı")
         }
     }
+
+    @Test
+    fun `gec gelen takibi birak onayi da onaylanir`() {
+        val s = SahteTakip(toplam = 6, gizliHer = 1, onayGecikmesi = 1)
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(6))
+        var d: Adim.Dur? = null
+        for (i in 0 until 20_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+        assertEquals(DurmaNedeni.LISTE_BOS, d?.neden, d?.ayrinti)
+        assertEquals(6, s.cikilan)
+        assertEquals(null, s.onayIcin, "onay penceresi açık bırakılmamalı")
+    }
+
+    @Test
+    fun `takipten cikma dokunusu dogrulamadan once sayilir`() {
+        val s = SahteTakip(toplam = 6, gizliHer = 0)
+        var kayit = 0
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(7)) { kayit += it }
+        // İlk satırın düğmesine dokunulana kadar çalıştır, sonra Durdur.
+        for (i in 0 until 1_000) {
+            val a = m.adim(s.goruntu())
+            if (a is Adim.Dur) fail("erken durdu: ${a.neden}")
+            s.uygula(a)
+            if (s.cikilan > 0) break
+        }
+        assertEquals(s.cikilan, kayit, "Instagram'da çıkılan takip bugünkü sayıya yazılmalı")
+    }
 }

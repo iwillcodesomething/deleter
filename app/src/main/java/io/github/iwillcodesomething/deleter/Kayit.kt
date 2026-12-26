@@ -19,6 +19,8 @@ class Kayit(baglam: Context) {
         sonEngel = p.getLong("sonEngel", 0L),
         sonDurum = p.getString("sonDurum", "") ?: "",
         digerToplam = p.getInt("diger", 0),
+        takipToplam = p.getInt("takip", 0),
+        takipGun = p.getInt("takipGun", 0),
     )
 
     fun yaz(i: Ilerleme) {
@@ -30,6 +32,8 @@ class Kayit(baglam: Context) {
             .putLong("sonEngel", i.sonEngel)
             .putString("sonDurum", i.sonDurum)
             .putInt("diger", i.digerToplam)
+            .putInt("takip", i.takipToplam)
+            .putInt("takipGun", i.takipGun)
             .commit() // hemen diske: parti sayıldıktan hemen sonra uygulama kapansa da bugünkü sayı kaybolmasın
     }
 
