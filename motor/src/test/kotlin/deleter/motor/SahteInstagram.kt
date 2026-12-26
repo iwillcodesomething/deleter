@@ -30,7 +30,12 @@ class SahteInstagram(
     val silmeGecikmesi: Int = 0,
     /** Her bu kadar kare dokunuşundan biri kaybolsun (0: hiçbiri). */
     val kacanHer: Int = 0,
+    /** Onay "başarılı" görünür ama öğeler listede kalır (Instagram silmeyi yapmadı). */
+    val silmeYansimaz: Boolean = false,
 ) {
+    /** Listedeki öğelerin kalıcı kimlikleri: silinince kayar, açıklamalar değişmez. */
+    private val idler: MutableList<Int> = MutableList(toplam) { it }
+    private fun kimlik(i: Int): Int = idler.getOrElse(i) { 100_000 + i }
     private var bekleyenSilme = -1
     var secimModu = false
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
@@ -75,8 +80,8 @@ class SahteInstagram(
                 if (i >= toplam || r * 3 + c >= gorunenAdet) break
                 val s = Dikdortgen(c * kare, ust, (c + 1) * kare, ust + kare)
                 val sec = secili.contains(i)
-                val kutu = if (secimModu) listOf(UiDugum(yeniNo("kutu:$i"), "android.widget.CheckBox", aciklama = if (kutuAciklamasiz) null else "Photo by kullanici$i", isaretlenebilir = true, isaretli = sec, sinir = Dikdortgen(s.sag - 80, s.ust + 10, s.sag - 10, s.ust + 80))) else emptyList()
-                kareler += UiDugum(yeniNo("oge:$i"), "android.widget.ImageView", aciklama = "Photo by kullanici$i", tiklanabilir = true, sinir = s, cocuklar = kutu)
+                val kutu = if (secimModu) listOf(UiDugum(yeniNo("kutu:$i"), "android.widget.CheckBox", aciklama = if (kutuAciklamasiz) null else "Photo by kullanici${kimlik(i)}", isaretlenebilir = true, isaretli = sec, sinir = Dikdortgen(s.sag - 80, s.ust + 10, s.sag - 10, s.ust + 80))) else emptyList()
+                kareler += UiDugum(yeniNo("oge:$i"), "android.widget.ImageView", aciklama = "Photo by kullanici${kimlik(i)}", tiklanabilir = true, sinir = s, cocuklar = kutu)
             }
             if (satirlar) ogeDugumleri += UiDugum(yeniNo("satir"), "android.widget.LinearLayout", sinir = Dikdortgen(0, ust, ekranGen, ust + kare), cocuklar = kareler)
             else ogeDugumleri += kareler
@@ -195,7 +200,10 @@ class SahteInstagram(
     private fun silmeyiBitir() {
         val adet = secili.size
         silinen += adet
-        toplam -= adet
+        if (!silmeYansimaz) {
+            for (i in secili.sortedDescending()) if (i < idler.size) idler.removeAt(i)
+            toplam -= adet
+        }
         secili.clear()
         secimModu = false
         ilkOge = 0

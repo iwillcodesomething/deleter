@@ -39,6 +39,7 @@ enum class DurmaNedeni(val mesaj: String) {
     ARAYUZ_TANINMADI("Instagram ekranını tanıyamadım. \"Tanı\" ile rapor gönderirsen düzeltirim."),
     EKRANDAN_CIKILDI("Instagram ekranından çıkıldı. Durdum."),
     KULLANICI("Durduruldu."),
+    DOGRULANAMADI("Silme doğrulanamadı: seçilenler listede duruyor. Durdum; Instagram'da kontrol et."),
     HEDEFTE("Hedef ekran açık. Şimdi Dene'ye basabilirsin."),
     YOL_BULUNAMADI("Ekrana kendiliğinden gidemedim. Elle açabilirsin."),
     KALICI_KAPALI("Gönderileri kalıcı silme kapalı. Önce arşivle; kalıcı silmek için Deleter'da ayrıca onay vermen gerekir."),
@@ -306,6 +307,16 @@ class Motor(
 
     private fun aciklama(o: UiDugum): String = (o.aciklama ?: o.metin ?: "").trim()
 
+    /** Ekrandaki öğelerin, ekranda tek olan açıklama anahtarları ("a:..."). */
+    private fun gorunenAciklamalar(e: EkranAnalizi): Set<String> {
+        val a = e.ogeler().map { aciklama(it) }.filter { it.isNotBlank() }
+        val sayi = a.groupingBy { it }.eachCount()
+        return a.filter { sayi[it] == 1 }.map { "a:$it" }.toSet()
+    }
+
+    private var silinecekler: Set<String> = emptySet()
+    private var dogrulamaBekleme = 0
+
     /** Kaydırınca yer anahtarları geçersizleşir. */
     private fun kaydirildi() {
         dokunulanlar.removeAll { it.startsWith("b:") }
@@ -489,6 +500,10 @@ class Motor(
             return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
         }
         sonSayi = n.coerceAtLeast(1)
+        // V3: silinecekleri (ekranda tek olan açıklamalarıyla) not al; silmeden sonra listede kalmamalılar.
+        val gorunenAnahtarlar = gorunenAciklamalar(e)
+        silinecekler = dokunulanlar.filter { it.startsWith("a:") && it in gorunenAnahtarlar }.toSet()
+        dogrulamaBekleme = 0
         // Silmeyi başlatabilecek dokunuştan hemen önce say: Durdur, ekranın kapanması, servisin kapanması
         // ya da engel uyarısı silme bitmeden gelse de bugünkü sayı Instagram'ın sildiğinin gerisinde kalmaz.
         silinen += sonSayi
@@ -544,6 +559,15 @@ class Motor(
             bekleme++
             if (bekleme >= 40) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Silmeden sonra liste yenilenmedi.")
             return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
+        }
+        // V3: seçilenler hâlâ listede mi? Liste geç yenilenebilir; biraz bekle, sonra dur.
+        if (silinecekler.size >= DOGRULAMA_EN_AZ) {
+            val kalan = silinecekler.intersect(gorunenAciklamalar(e))
+            if (kalan.size * 2 > silinecekler.size) {
+                dogrulamaBekleme++
+                if (dogrulamaBekleme < DOGRULAMA_OKUMA) return Adim.Bekle(u(300), tazeOku = true)
+                return dur(DurmaNedeni.DOGRULANAMADI, "${silinecekler.size} öğeden ${kalan.size} tanesi silmeden sonra hâlâ listede.")
+            }
         }
         // Instagram silmeyi geç bitirdiyse sonraki dinlenmeyi uzat; sorunsuz partide eski hâline dön.
         if (bekleme >= YAVAS_SILME) uyum.instagramYavas() else if (!partiSorunu) uyum.temizParti()
@@ -775,6 +799,10 @@ class Motor(
         const val KAYDIRMA_SONRASI = 120L
         /** Bir partide en fazla bu kadar kaydırılır. */
         const val KAYDIRMA_SINIRI = 80
+        /** Silme sonrası doğrulama: en az bu kadar izlenen öğe varsa yapılır. */
+        const val DOGRULAMA_EN_AZ = 3
+        /** Seçilenler listede durursa en fazla bu kadar yeniden okunur. */
+        const val DOGRULAMA_OKUMA = 8
         /** Silmenin bitmesi bu kadar okumadan (~3 sn) uzun sürerse Instagram yavaş sayılır. */
         const val YAVAS_SILME = 12
     }

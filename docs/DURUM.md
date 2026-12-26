@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V3 Sağlamlık (dal `claude/v3-saglamlik`)
+- **Silme sonrası doğrulama:** onaydan önce seçilenler (ekranda tek açıklamalı olanlar) not alınır; silmeden sonra yarısından fazlası listede durursa kısa süre beklenir, yine duruyorsa parti sayılmadan durulur ("Silme doğrulanamadı").
+- **İzinli hatırlatma:** kullanıcı açarsa, işlem engelinden 24 saat sonra ya da günlük sınır dolunca ertesi sabah 09:00'da bildirim. Deleter kendiliğinden silmeye başlamaz.
+- **Regresyon seti:** `motor/src/test/resources/tani/beklenen.txt`; her gerçek tanı dökümünün beklenen ekran türü. Yeni döküm eklenip satırı yazılmazsa test düşer.
+- 72 test geçiyor (4 yeni).
+
 ## 2026-12-22 — V2.3 Ekranlara kendiliğinden gitme (dal `claude/v2-3-gezinme`)
 - Panelde **Git**: Instagram'ın herhangi bir ekranından, Deleter'da seçilen hedefe gider (Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Çıkartma yanıtları, Etiketler, Son aramalar, Gönderiler, Reels, Kaydedilenler > Tüm gönderiler).
 - Her okumada yolun en ileri görünen adımına basar (Profil > Seçenekler > Hareketlerin > ...), yolun ortasından devam eder. Yalnızca yol üzerindeki gezinme yazılarına dokunur; bir yazı üç kez açılmazsa ya da yolun hiçbir adımı ekranda yoksa durur. Takip edilenler elle açılır.
