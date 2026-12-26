@@ -1,5 +1,13 @@
 # Durum
 
+## 2026-12-23 — V4.4 Sağlamlık (dal `claude/v4-4-saglamlik`)
+- V1 düzeltmesi (tüm dallara işlendi): "Sayaçları sıfırla" bugünkü sayıyı ve son engeli de siliyordu; günlük sınır ve 24 saatlik bekleme atlanabiliyordu. Artık yalnızca toplamlar sıfırlanıyor ("Toplamları sıfırla").
+- Takipten çıkma: satır listeden kalkıp alttaki yukarı kayınca hesap "hâlâ takipte" sanılıyordu; satır artık hesap adıyla izleniyor. Dokunuş hesap sayfasını açarsa sayılmıyor, orada hiçbir şeye dokunmadan duruluyor.
+- Hatırlatma telefon yeniden başlayınca kayboluyordu: zaman saklanıyor, açılışta yeniden kuruluyor (kapalıyken geçtiyse hemen gösteriliyor). Yeni izin: RECEIVE_BOOT_COMPLETED.
+- Ana ekranda bugün takipten çıkılan / sınır. CI'da Android lint raporu (derlemeyi durdurmaz; 0 hata, 16 uyarı, hepsi görünüm/çeviri türünden).
+- Tanı raporu: engel/hata ifadesi geçen yorumlar artık açık yazılmıyor, yalnızca ifade ve uzunluk.
+- Android 12+ yedekleme ve cihaz aktarımı kapalı (sayaçlar, ayarlar, tanı paketi telefondan çıkmaz). 87 test.
+
 ## 2026-12-22 — V4.3 Facebook: tanı paketi (dal `claude/v4-3-facebook`)
 - Panel Facebook'ta da çıkıyor; silme ve Git kapalı, Ekranı kaydet ve Paket çalışır.
 - Facebook ekranları: etkinlik günlüğü, yorumlar ve ifadeler, yorumlar, beğeniler ve ifadeler, gönderileri yönet, arşiv, çöp kutusu (TR + EN, doğrulanmadı).

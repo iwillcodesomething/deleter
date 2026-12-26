@@ -72,6 +72,19 @@ class Kayit(baglam: Context) {
             p.edit().putBoolean("hatirlat", v).apply()
         }
 
+    /** Kurulu hatırlatmanın zamanı (ms; yoksa 0) ve metni; telefon yeniden başlayınca yeniden kurmak için. */
+    var hatirlatmaZamani: Long
+        get() = p.getLong("hatirlatmaZamani", 0L)
+        set(v) {
+            p.edit().putLong("hatirlatmaZamani", v).apply()
+        }
+
+    var hatirlatmaMetni: String
+        get() = p.getString("hatirlatmaMetni", "") ?: ""
+        set(v) {
+            p.edit().putString("hatirlatmaMetni", v).apply()
+        }
+
     /** V2.3: paneldeki "Git" düğmesinin gideceği ekran. */
     var hedef: EkranTuru
         get() = EkranTuru.values().firstOrNull { it.name == p.getString("hedef", null) } ?: EkranTuru.BEGENILER

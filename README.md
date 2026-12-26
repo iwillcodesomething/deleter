@@ -40,6 +40,20 @@ Ayarlar (Deleter uygulamasında):
 | Hız | **Temkinli** (varsayılan: partiler arası 15–25 sn, günde en çok 300), Normal (8–15 sn, 600), Hızlı (4–8 sn, 1500, riskli) |
 | Parti boyu | 10 / 50 / **100** / Instagram'ın izin verdiği kadar |
 
+## Deneysel özellikler (ön sürümler)
+
+[Releases](https://github.com/iwillcodesomething/deleter/releases) sayfasındaki "ön sürüm" APK'larında, telefonda henüz doğrulanmamış ek ekranlar var. Hepsinde **Dene** güvenle çalışır, hiçbir şey silmez; **Sil** yalnızca uygulamada "Deneysel türlerde silmeye izin ver" açıksa çalışır.
+
+- **Öteki etkileşimler:** hikâye yanıtları, değerlendirmeler, etiketler, çıkartma yanıtları; son aramalar tek "Tümünü temizle" ile.
+- **Kaydedilenler** toplu kaldırılır. **Takip edilenler** tek tek bırakılır: hesap başına bekleme (Temkinli 6–12 sn) ve ayrı, düşük günlük sınır (Temkinli 50).
+- **Gönderiler ve Reels** önce **arşivlenir** (geri alınabilir). Kalıcı silme kapalıdır; açmak için uygulamada kutu, onay penceresi ve panelde iki kez Sil gerekir.
+- **Git**: seçtiğin Hareketlerin ekranına kendiliğinden gider; yalnızca menülere dokunur.
+- **Silme sonrası kontrol:** seçilenler listede duruyorsa sayılmaz, Deleter durur.
+- **Hatırlatma** (isteğe bağlı): engelden 24 saat sonra ya da günlük sınır dolunca ertesi sabah bildirim. Telefon yeniden başlasa da kaybolmaz. Deleter kendiliğinden hiçbir şey silmez.
+- **TikTok, X, Facebook:** yalnızca Ekranı kaydet / Tanı paketi ve Dene. Silme, gerçek ekranlar gelip doğrulanana kadar kapalı.
+
+"Toplamları sıfırla" yalnızca toplam sayıları sıfırlar; bugünkü sınır ve engel beklemesi değişmez.
+
 ## Riskler
 
 - Instagram toplu silmeye resmî bir sınır yayımlamıyor. Çok hızlı silmek geçici **işlem engeline** yol açabilir. Deleter engeli görünce durur ve 24 saat dolmadan yeniden silmeye başlamaz (bu bekleme kısaltılamaz).
@@ -85,6 +99,7 @@ Deleter is an open-source Android app that bulk-removes your Instagram likes and
 - **Use:** in Instagram open *Profile > ☰ > Your activity > Interactions > Likes* (or *Comments*). Tap **Dene** (dry run, deletes nothing), then tap **Sil** twice to start. The red button stops it.
 - **Safety:** works in batches (default 100) with rests in between (default 15–25 s, at most 300 a day). It never shortens the rest below your setting and stops on Instagram's "action blocked" warning. Deleted likes and comments cannot be restored.
 - **Build:** JDK 17 and the Android SDK, then `./gradlew :motor:test assembleDebug`.
+- **Pre-releases (experimental):** story replies, reviews, tags, sticker responses, recent searches, saved posts, unfollowing (per-account rest, separate low daily cap), posts archived first (permanent delete needs three confirmations), a "Git" button that navigates to a chosen screen, post-delete checks and an opt-in reminder. TikTok, X and Facebook: screen capture and dry run only, deletion off. Dry run always works; real deletion on these screens needs an opt-in setting.
 - The app's own UI is in Turkish; English Instagram labels are recognised.
 
 ## Lisans

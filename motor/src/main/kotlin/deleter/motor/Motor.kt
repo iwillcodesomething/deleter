@@ -585,6 +585,9 @@ class Motor(
 
     private var satirAsama = 0
     private var satirHedef: Dikdortgen? = null
+    /** Dokunulan satırın anahtarı (hesap adı); satır listede yer değiştirse de aynı hesabı tanır. */
+    private var satirHedefAnahtar: String? = null
+    private var ekranDisiOkuma = 0
     private val denenenSatirlar = HashSet<String>()
     private var ardArdaBasarisiz = 0
 
@@ -599,11 +602,26 @@ class Motor(
      * onaylanır; düğme "Takip et"e dönünce sayılır. Her hesaptan sonra dinlenilir; günlük sınır ayrıdır.
      * Denemede yalnızca düğmeler sayılır, hiçbir şeye dokunulmaz.
      */
+    /**
+     * Takip listesi ekranında mıyız? Değilsek (ör. dokunuş hesap sayfasını açtıysa) birkaç kez yeniden
+     * okunur, sonra orada hiçbir şeye dokunmadan durulur. Onay penceresi açıkken bakılmaz.
+     */
+    private fun satirEkranDisi(e: EkranAnalizi): Adim? {
+        if (e.bul(Etiketler.TAKIBI_BIRAK).isNotEmpty() || e.turTahmini() == tur.ekran) {
+            ekranDisiOkuma = 0
+            return null
+        }
+        ekranDisiOkuma++
+        if (ekranDisiOkuma < 4) return Adim.Bekle(u(300), tazeOku = true)
+        return dur(DurmaNedeni.EKRANDAN_CIKILDI, "${tur.trBaslik} listesi kapandı (bir hesap sayfası açılmış olabilir). Listeye dönüp yeniden başlat.")
+    }
+
     /** Bu satırın onay penceresine basıldı mı (geç gelen pencere bir kez onaylanır). */
     private var satirOnaylandi = false
 
     private fun satir(e: EkranAnalizi): Adim {
         if (e.hataVar) return dur(DurmaNedeni.HATA_TEKRAR)
+        if (ilkKontrol) satirEkranDisi(e)?.let { return it }
         when (satirAsama) {
             0 -> {
                 if (!ilkKontrol) {
@@ -627,7 +645,9 @@ class Motor(
                     return dur(DurmaNedeni.LISTE_BOS)
                 }
                 bosKaydirma = 0
-                denenenSatirlar += satirAnahtari(e, hedef)
+                val anahtar = satirAnahtari(e, hedef)
+                denenenSatirlar += anahtar
+                satirHedefAnahtar = anahtar
                 satirHedef = hedef.sinir
                 satirAsama = 1
                 satirOnaylandi = false
@@ -657,7 +677,10 @@ class Motor(
 
     private fun satirDogrula(e: EkranAnalizi): Adim {
         val s = satirHedef
-        val hala = s != null && e.listedeBul(tur.eylem).any { it.sinir == s }
+        val anahtar = satirHedefAnahtar
+        // Hesap adıyla tanınıyorsa ada bak (satır kalkıp alttaki yukarı kayabilir); yoksa yere.
+        val hala = if (anahtar != null && anahtar.startsWith("a:")) e.listedeBul(tur.eylem).any { satirAnahtari(e, it) == anahtar }
+        else s != null && e.listedeBul(tur.eylem).any { it.sinir == s }
         val onaylar = e.bul(Etiketler.TAKIBI_BIRAK)
         val onayAcik = onaylar.isNotEmpty()
         if (onayAcik && !satirOnaylandi) {
