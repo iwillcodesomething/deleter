@@ -42,7 +42,7 @@ Ayarlar (Deleter uygulamasında):
 
 ## Riskler
 
-- Instagram toplu silmeye resmî bir sınır yayımlamıyor. Çok hızlı silmek geçici **işlem engeline** yol açabilir. Deleter engeli görünce durur ve 24 saat beklemeni önerir.
+- Instagram toplu silmeye resmî bir sınır yayımlamıyor. Çok hızlı silmek geçici **işlem engeline** yol açabilir. Deleter engeli görünce durur ve 24 saat dolmadan yeniden silmeye başlamaz (bu bekleme kısaltılamaz).
 - Instagram yavaş yanıt verirse Deleter partiler arasındaki dinlenmeyi kendiliğinden uzatır; hiçbir zaman ayardakinden kısaltmaz.
 - Instagram arayüzünü sık değiştirir. Deleter bir ekranı tanımazsa hiçbir şeye dokunmadan durur.
 - Deleter yalnızca kendi telefonunda, kendi açık hesabında kullanılmak içindir.
