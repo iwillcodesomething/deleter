@@ -99,3 +99,24 @@ class V42SekmeTest {
         }
     }
 }
+
+class V43Test {
+    private val v4 = V4Test()
+
+    @Test
+    fun `facebook ekranlari tanınır`() {
+        val ornekler = mapOf(
+            "Etkinlik günlüğü" to EkranTuru.FB_ETKINLIK_GUNLUGU, "Activity log" to EkranTuru.FB_ETKINLIK_GUNLUGU,
+            "Yorumlar ve ifadeler" to EkranTuru.FB_ETKILESIMLER, "Comments" to EkranTuru.FB_YORUMLAR,
+            "Beğeniler ve ifadeler" to EkranTuru.FB_IFADELER, "Gönderileri yönet" to EkranTuru.FB_GONDERILER,
+            "Çöp kutusu" to EkranTuru.FB_COP_KUTUSU, "Archive" to EkranTuru.FB_ARSIV,
+        )
+        for ((b, t) in ornekler) assertEquals(t, EkranTanima.tur(v4.ekran(b), uygulama = Uygulama.FACEBOOK), b)
+        assertFalse(Uygulama.FACEBOOK.silmeAcik)
+    }
+
+    @Test
+    fun `her uygulamanin en az bir ekran turu var`() {
+        for (u in Uygulama.values()) assertTrue(EkranTuru.values().any { it.uygulama == u }, u.ad)
+    }
+}

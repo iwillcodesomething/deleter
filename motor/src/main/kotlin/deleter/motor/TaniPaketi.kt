@@ -56,6 +56,15 @@ enum class EkranTuru(val ad: String, basliklar: List<String>, val uygulama: Uygu
     X_MEDYA("X medya", listOf("Media", "Medya"), Uygulama.X),
     X_AYARLAR("X ayarlar", listOf("Settings and privacy", "Ayarlar ve gizlilik", "Settings & privacy"), Uygulama.X),
 
+    // V4.3 Facebook (telefonda doğrulanmadı)
+    FB_ETKINLIK_GUNLUGU("Facebook etkinlik günlüğü", listOf("Activity log", "Etkinlik günlüğü", "Etkinlik Günlüğü"), Uygulama.FACEBOOK),
+    FB_ETKILESIMLER("Facebook etkileşimler", listOf("Interactions", "Etkileşimler", "Comments and reactions", "Yorumlar ve ifadeler"), Uygulama.FACEBOOK),
+    FB_YORUMLAR("Facebook yorumlar", listOf("Comments", "Yorumlar"), Uygulama.FACEBOOK),
+    FB_IFADELER("Facebook beğeniler ve ifadeler", listOf("Likes and reactions", "Beğeniler ve ifadeler", "Reactions", "İfadeler"), Uygulama.FACEBOOK),
+    FB_GONDERILER("Facebook gönderilerin", listOf("Your posts", "Gönderilerin", "Manage posts", "Gönderileri yönet"), Uygulama.FACEBOOK),
+    FB_COP_KUTUSU("Facebook çöp kutusu", listOf("Trash", "Çöp kutusu", "Çöp Kutusu", "Recycle bin", "Geri dönüşüm kutusu"), Uygulama.FACEBOOK),
+    FB_ARSIV("Facebook arşiv", listOf("Archive", "Arşiv"), Uygulama.FACEBOOK),
+
     BILINMIYOR("Bilinmiyor", emptyList());
 
     val etiketler: Set<String> = when {

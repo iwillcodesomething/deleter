@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V4.3 Facebook: tanı paketi (dal `claude/v4-3-facebook`)
+- Panel Facebook'ta da çıkıyor; silme ve Git kapalı, Ekranı kaydet ve Paket çalışır.
+- Facebook ekranları: etkinlik günlüğü, yorumlar ve ifadeler, yorumlar, beğeniler ve ifadeler, gönderileri yönet, arşiv, çöp kutusu (TR + EN, doğrulanmadı).
+- Liste: [TANI-PAKETI.md](TANI-PAKETI.md#facebook-v43). 81 test geçiyor (2 yeni).
+- V4 uygulamalarında silmeyi açmak için sıradaki adım: gelen tanı paketlerinden gerçek ekran örnekleri, eylem yazıları ve her uygulama için deneme modu.
+
 ## 2026-12-22 — V4.2 X: tanı paketi (dal `claude/v4-2-x`)
 - Panel X'te de çıkıyor; silme ve Git kapalı, Ekranı kaydet ve Paket çalışır.
 - X ekranları: profil, gönderiler, yanıtlar, medya, beğeniler, ayarlar (TR + EN, doğrulanmadı). Sekmeli ekranlarda seçili sekme türü belirler.
