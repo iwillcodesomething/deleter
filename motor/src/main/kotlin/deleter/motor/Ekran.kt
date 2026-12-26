@@ -18,6 +18,8 @@ enum class Tur(
     val tumunuTemizle: Boolean = false,
     /** Seçim yok: her satırdaki düğmeye tek tek basılır (takipten çıkma). Ayrı ve düşük günlük sınır. */
     val satirEylemi: Boolean = false,
+    /** Geri alınamaz silme (gönderiler). Motor yalnızca açık onayla çalışır. */
+    val kalici: Boolean = false,
 ) {
     BEGENI("beğeni", "Beğeniler", "Likes", "Beğenmekten Vazgeç", "Unlike", true),
     YORUM("yorum", "Yorumlar", "Comments", "Sil", "Delete", true),
@@ -27,8 +29,15 @@ enum class Tur(
     CIKARTMA("çıkartma yanıtı", "Çıkartma yanıtları", "Sticker responses", "Sil", "Delete", false),
     ARAMA("son arama", "Son aramalar", "Recent searches", "Tümünü temizle", "Clear all", false, tumunuTemizle = true),
     KAYDEDILEN("kaydedilen", "Kaydedilenler", "Saved", "Kaydedilenlerden kaldır", "Remove from saved", false),
+    /** Gönderi, reels: önce arşive (geri alınabilir). */
+    GONDERI_ARSIV("gönderi (arşiv)", "Gönderiler", "Posts", "Arşivle", "Archive", false),
+    /** Gönderileri kalıcı silme: varsayılan kapalı, iki adımlı onay (bkz. Motor.kaliciOnay). */
+    GONDERI_SIL("gönderi (kalıcı)", "Gönderiler", "Posts", "Sil", "Delete", false, kalici = true),
     TAKIP("takip", "Takip edilenler", "Following", "Takiptesin", "Following", false, satirEylemi = true),
     ;
+
+    /** Ekran tanımada hangi türün ekranı: kalıcı silme, arşivle aynı ekranda yapılır. */
+    val ekran: Tur get() = if (this == GONDERI_SIL) GONDERI_ARSIV else this
 
     /** Ekran başlığı yazıları. */
     val baslik: Set<String>
@@ -42,6 +51,9 @@ enum class Tur(
             ARAMA -> EkranTuru.SON_ARAMALAR.etiketler
             KAYDEDILEN -> EkranTuru.KAYDEDILENLER.etiketler + Etiketler.KAYDEDILEN_EK_BASLIK
             TAKIP -> EkranTuru.TAKIP.etiketler
+            GONDERI_ARSIV -> EkranTuru.GONDERILER.etiketler + EkranTuru.REELS.etiketler
+            // Aynı ekran arşivle tanınır; ayrı başlık yok (tür tahmininde çakışmasın).
+            GONDERI_SIL -> emptySet()
         }
 
     /** Seçilenlere uygulanan eylem düğmesinin yazıları. */
@@ -52,6 +64,7 @@ enum class Tur(
             ARAMA -> Etiketler.TUMUNU_TEMIZLE
             KAYDEDILEN -> Etiketler.KAYDEDILENDEN_KALDIR
             TAKIP -> Etiketler.TAKIPTESIN
+            GONDERI_ARSIV -> Etiketler.ARSIVLE
             else -> Etiketler.SIL
         }
 }
