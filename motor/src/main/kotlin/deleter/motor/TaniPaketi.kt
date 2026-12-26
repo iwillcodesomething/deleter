@@ -38,8 +38,10 @@ object EkranTanima {
      * Ekran türü: önce motorun bildiği Beğeniler / Yorumlar tahmini, sonra ekranın üst kısmındaki
      * (yüksekliğin üst %30'u) başlık yazısı. Listenin içindeki kullanıcı yazıları (yorumlar) sayılmaz.
      */
-    fun tur(kok: UiDugum, yasak: Dikdortgen? = null): EkranTuru {
-        val e = EkranAnalizi(kok, yasak)
+    fun tur(kok: UiDugum, yasak: Dikdortgen? = null): EkranTuru = tur(EkranAnalizi(kok, yasak))
+
+    fun tur(e: EkranAnalizi): EkranTuru {
+        val kok = e.kok
         when (e.turTahmini()) {
             Tur.BEGENI -> return EkranTuru.BEGENILER
             Tur.YORUM -> return EkranTuru.YORUMLAR

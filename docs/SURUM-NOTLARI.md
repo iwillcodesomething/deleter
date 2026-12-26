@@ -20,6 +20,8 @@
 - 24 saatlik engel beklemesi artık uygulamadan kaldırılamaz ("Engel uyarısını kaldır" düğmesi yok); ana ekran beklemenin ne zaman biteceğini gösterir. Deneme bu sürede de çalışır.
 - Tanı raporunda bilinen bir arayüz kelimesiyle başlayan ya da biten kişisel yazılar ("Sil bunu …" gibi) artık gizlenir; yalnızca tam arayüz yazıları açık kalır.
 - Sayaçlar diske hemen yazılır; parti sonrası uygulama kapansa da bugünkü sayı kaybolmaz.
+- Ekran türü her parti başında ve silmeden önce yeniden denetlenir. Dinlenme sırasında Instagram'da başka bir ekrana (ör. Gönderiler) geçilirse hiçbir şeye dokunmadan durur. 1.0.0 yalnızca ilk partide denetliyordu.
+- Tanı raporunda arayüz kelimesiyle gelen uzun ya da birden çok sayı grubu ("Tamam 0532 …" gibi telefon numaraları) gizlenir; yalnızca kısa seçim sayaçları açık kalır.
 
 ## Değişmeyenler
 - Günlük sınır ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (sınır ve denetim testleri).
