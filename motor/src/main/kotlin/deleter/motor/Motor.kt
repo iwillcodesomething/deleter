@@ -616,6 +616,15 @@ class Motor(
         }
         val onay = adaylar.lastOrNull() ?: if (hepsi.size > eylemOnceSayi) hepsi.last() else null
         if (onay != null) {
+            // Onaylamadan hemen önce sayıyı yeniden oku: seçim ekrana geç yansırsa sayaç (ya da pencerenin
+            // sorusundaki sayı) sayılandan büyük olabilir. Öyleyse onaylama, partiyi baştan kur.
+            val simdi = listOfNotNull(e.eylemSayisi(tur), e.onaySorusuSayisi()).maxOrNull()
+            if (simdi != null && simdi > sonSayi) {
+                if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresindeki sayı ($simdi) seçilenden ($sonSayi) büyük; silmeden durdum.")
+                faz = Faz.BASLA
+                val iptal = e.bul(Etiketler.IPTAL).lastOrNull()
+                return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+            }
             faz = Faz.SILINIYOR
             bekleme = 0
             return dokun(e, onay, u(400))
@@ -665,7 +674,11 @@ class Motor(
         hataSayac = 0
         asimDenemesi = 0
         faz = Faz.BASLA
-        if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        if (kalan() <= 0) {
+            // Günlük sınır doldu, ama son partinin ardından gelen bir engel uyarısı da görülmeli (24 saat
+            // beklemesi ancak öyle başlar): kısa süre yalnızca okuyarak izle; sonra basla GUNLUK_SINIR ile durur.
+            return uzunBekle(SON_IZLEME_MS, hata = false)
+        }
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
         return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
@@ -775,7 +788,8 @@ class Motor(
         partiSayisi++
         satirAsama = 0
         bekleme = 0
-        if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        // Sınır doldu: son takipten çıkmanın ardından gelen engeli görmek için kısa süre yalnızca okuyarak izle.
+        if (kalan() <= 0) return uzunBekle(SON_IZLEME_MS, hata = false)
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.takipArasi(rastgele)
         return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
@@ -896,6 +910,8 @@ class Motor(
         const val DOGRULAMA_EN_AZ = 3
         /** Seçilenler listede durursa en fazla bu kadar yeniden okunur. */
         const val DOGRULAMA_OKUMA = 8
+        /** Günlük sınırı dolduran partiden sonra engel uyarısı için yalnızca okuyarak izlenen süre. */
+        const val SON_IZLEME_MS = 5_000L
         /** Uzun beklemeler bu kadarlık parçalara bölünür; aralarda ekran yalnızca okunur. */
         const val BEKLEME_PARCASI = 1_000L
         /** Silmenin bitmesi bu kadar okumadan (~3 sn) uzun sürerse Instagram yavaş sayılır. */
