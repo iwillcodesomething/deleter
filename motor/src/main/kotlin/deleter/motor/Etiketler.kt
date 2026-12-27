@@ -44,6 +44,8 @@ object Etiketler {
     )
     val SIL = kume("Delete", "Sil", "Yorumları sil", "Yorumu sil", "Delete comments", "Delete comment")
     val IPTAL = kume("Cancel", "İptal", "Vazgeç", "Done", "Bitti", "Kapat", "Close")
+    /** Seçim modunu kapatan düğme; seçim modunun işareti olarak yalnızca bunlar sayılır. */
+    val SECIM_IPTAL = kume("Cancel", "İptal", "Vazgeç")
     val TAMAM = kume("OK", "Tamam", "Anladım", "Got it", "Dismiss")
 
     val BEGENI_BASLIK = kume("Likes", "Beğeniler", "Beğenmeler", "Beğendiklerin", "Beğendiğin gönderiler", "Beğenilerin")
