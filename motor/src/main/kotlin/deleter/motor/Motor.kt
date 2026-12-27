@@ -742,9 +742,8 @@ class Motor(
         satirAsama = 0
         bekleme = 0
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-        dinlenmeAdimi = true
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.takipArasi(rastgele)
-        return Adim.Bekle(uyum.dinlenmeMs(ara))
+        return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
 
     // ---- "Tümünü temizle" ekranları (Son aramalar) ----
