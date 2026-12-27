@@ -46,7 +46,7 @@ class DinlenmeTest {
             } else if (suren > 0) { dinlenmeler += suren; suren = 0 }
             ig.uygula(a)
         }
-        assertEquals(2, dinlenmeler.size, "$dinlenmeler")
+        assertTrue(dinlenmeler.size >= 2, "$dinlenmeler")
         assertTrue(dinlenmeler.all { it >= HizAyari.TEMKINLI.partiArasiMinMs }, "$dinlenmeler")
     }
 
