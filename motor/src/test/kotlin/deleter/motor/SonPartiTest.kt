@@ -70,3 +70,30 @@ class SonPartiTest {
         assertTrue(kayit >= ig.silinen, "sayılan $kayit, silinen ${ig.silinen}")
     }
 }
+
+class TakipSonIzlemeTest {
+    @Test
+    fun `son takipten cikmadan sonra gelen engel de ENGEL ile durdurur`() {
+        val s = SahteTakip(toplam = 10, gizliHer = 0)
+        val m = Motor(Tur.TAKIP, false, HizAyari.TEMKINLI, gunlukKalan = 3, rastgele = Random(32))
+        var d: Adim.Dur? = null
+        var engelGoster = false
+        var saat = 0L
+        var engelBas = -1L
+        for (i in 0 until 20_000) {
+            // Üçüncü takipten çıkmadan 2 sn sonra engel penceresi çıkar.
+            if (s.cikilan >= 3 && engelBas < 0) engelBas = saat + 2_000
+            if (engelBas >= 0 && saat >= engelBas) engelGoster = true
+            val e = if (engelGoster) EkranAnalizi(UiDugum(0, cocuklar = listOf(
+                UiDugum(1, "android.widget.TextView", metin = "Daha Sonra Tekrar Dene", sinir = Dikdortgen(120, 950, 960, 1100)),
+                UiDugum(2, "android.widget.Button", metin = "Tamam", tiklanabilir = true, sinir = Dikdortgen(120, 1400, 960, 1550)),
+            ))) else s.goruntu()
+            val a = m.adim(e)
+            if (a is Adim.Dur) { d = a; break }
+            if (!engelGoster) s.uygula(a)
+            saat += a.sonraBekle
+        }
+        assertEquals(DurmaNedeni.ENGEL, d?.neden, d?.ayrinti)
+        assertEquals(3, s.cikilan)
+    }
+}

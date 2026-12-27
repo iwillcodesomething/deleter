@@ -764,7 +764,8 @@ class Motor(
         partiSayisi++
         satirAsama = 0
         bekleme = 0
-        if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        // Sınır doldu: son takipten çıkmanın ardından gelen engeli görmek için kısa süre yalnızca okuyarak izle.
+        if (kalan() <= 0) return uzunBekle(SON_IZLEME_MS, hata = false)
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.takipArasi(rastgele)
         return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
