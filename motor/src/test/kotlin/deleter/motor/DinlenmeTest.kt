@@ -75,3 +75,22 @@ class DinlenmeTest {
         }
     }
 }
+
+class TakipDinlenmeTest {
+    @Test
+    fun `takipten cikmada da dinlenme okuma parcalarina bolunur`() {
+        val s = SahteTakip(toplam = 4, gizliHer = 0)
+        val m = Motor(Tur.TAKIP, false, HizAyari.TEMKINLI, gunlukKalan = 50, rastgele = Random(23))
+        var parca = 0
+        for (i in 0 until 20_000) {
+            val a = m.adim(s.goruntu())
+            if (a is Adim.Dur) break
+            if (m.sonAsama == Asama.DINLENME) {
+                assertTrue(a is Adim.Bekle && a.sonraBekle <= 1_000, "dinlenme parçası: $a")
+                parca++
+            }
+            s.uygula(a)
+        }
+        assertTrue(parca > 3, "dinlenme hiç parçalanmadı")
+    }
+}
