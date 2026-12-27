@@ -821,13 +821,49 @@ class Motor(
 
     private var temizleAsama = 0
     /** "Tümünü temizle" öncesi sayılan kayıtlar (satır yazılarıyla). */
-    private val sayilanlar = HashSet<String>()
+    /** "Tümünü temizle" öncesi sayım: bulunan kayıt, son okunan ekranın satırları, art arda değişmeyen okuma. */
+    private var sayimToplam = 0
+    private var sayimOnceki: List<String>? = null
+    private var sayimAyni = 0
     private var sayimBitti = false
-    private var sayimBos = 0
 
     private fun satirAnahtari(o: UiDugum): String =
         o.hepsi().mapNotNull { (it.metin ?: it.aciklama)?.trim()?.takeIf { t -> t.isNotEmpty() } }.joinToString("|")
             .ifEmpty { "b:${o.sinir.anahtar()}" }
+
+    private fun sayimDur(neden: String): Adim.Dur =
+        dur(DurmaNedeni.ARAYUZ_TANINMADI, "$neden Kayıtları kesin sayamadığım için \"${tur.trEylem}\" düğmesine basmadım.")
+
+    /**
+     * Liste sonuna kadar yalnızca okuyarak kaydırılır ve kayıtlar sayılır. Kaydırılabilir görünmese de
+     * kaydırılır (uygulama gerekirse parmakla kaydırır). Ekran art arda iki kez değişmeden okununca listenin
+     * sonuna varılmış sayılır. Ardışık ekranlar örtüşen satırlarıyla birleştirilir; satırlar birbirinden
+     * ayırt edilemiyorsa ya da örtüşme tek türlü bulunamıyorsa durulur. Bitince null döner.
+     */
+    private fun sayimAdimi(e: EkranAnalizi): Adim? {
+        val ekran = e.ogeler().map { satirAnahtari(it) }
+        if (ekran.any { it.startsWith("b:") } || ekran.toSet().size != ekran.size)
+            return sayimDur("Listedeki satırlar birbirinden ayırt edilemiyor.")
+        val onceki = sayimOnceki
+        when {
+            onceki == null -> sayimToplam = ekran.size
+            ekran == onceki -> sayimAyni++
+            else -> {
+                sayimAyni = 0
+                val ortak = (1..minOf(onceki.size, ekran.size)).filter { k -> onceki.takeLast(k) == ekran.take(k) }
+                if (ortak.size != 1) return sayimDur("Kaydırınca liste kesintisiz okunamadı.")
+                sayimToplam += ekran.size - ortak.single()
+            }
+        }
+        sayimOnceki = ekran
+        if (sayimToplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
+            "Listede en az $sayimToplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
+        if (sayimAyni >= 2) { sayimBitti = true; return null }
+        val l = e.liste ?: return sayimDur("Liste bulunamadı, sonuna kadar kaydırılamadı.")
+        if (kaydirma >= KAYDIRMA_SINIRI) return sayimDur("Liste $KAYDIRMA_SINIRI kaydırmada bitmedi (en az $sayimToplam kayıt).")
+        kaydirma++
+        return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
+    }
 
     /**
      * Seçim yok: tek "Tümünü temizle" düğmesine basılır, aynı yazılı onay düğmesi görülünce onaylanır,
@@ -858,18 +894,9 @@ class Motor(
                 ekranDenetle(e)?.let { return it }
                 // "Tümünü temizle" ekrandakileri değil listenin hepsini siler: önce liste sonuna kadar
                 // kaydırılıp (yalnızca okuyarak) kayıtlar sayılır; günlük sınıra sığmıyorsa hiç başlanmaz.
-                if (!sayimBitti) {
-                    val once = sayilanlar.size
-                    e.ogeler().forEach { sayilanlar += satirAnahtari(it) }
-                    if (sayilanlar.size == once) sayimBos++ else sayimBos = 0
-                    val l = e.liste
-                    if (l != null && l.kaydirilabilir && sayimBos < 2 && kaydirma < KAYDIRMA_SINIRI) {
-                        kaydirma++
-                        return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
-                    }
-                    sayimBitti = true
-                }
-                val toplam = maxOf(sayilanlar.size, ogeSayisi, 1)
+                // Sayım kesin değilse düğmeye hiç basılmaz.
+                if (!sayimBitti) sayimAdimi(e)?.let { return it }
+                val toplam = maxOf(sayimToplam, ogeSayisi, 1)
                 if (toplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
                     "Listede $toplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
                 sonSayi = toplam
