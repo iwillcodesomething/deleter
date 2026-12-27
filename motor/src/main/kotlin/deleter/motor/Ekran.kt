@@ -157,9 +157,24 @@ class EkranAnalizi(
                 (Etiketler.eslesir(d.metin, kume, ekIzin) || Etiketler.eslesir(d.aciklama, kume, ekIzin))
         }
 
-    /** Uyarı yazıları yalnızca listenin dışında aranır; kullanıcının kendi yorumları yanlış alarm vermesin. */
-    val engelVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.ENGEL) || Etiketler.icerir(it.aciklama, Etiketler.ENGEL)) }
-    val hataVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.HATA) || Etiketler.icerir(it.aciklama, Etiketler.HATA)) }
+    private fun uyariYazisi(d: UiDugum, ifadeler: List<String>): Boolean =
+        Etiketler.icerir(d.metin, ifadeler) || Etiketler.icerir(d.aciklama, ifadeler)
+
+    /**
+     * "Liste" aslında bir uyarı penceresinin kaydırılabilir gövdesi mi? Arkadaki ekran ağaçta yokken
+     * pencerenin ScrollView'u liste seçilir. Gövdede dokunulabilir hiçbir şey yoksa (yorum satırları
+     * dokunulabilir) ve ekranda Tamam/OK düğmesi varsa öyle sayılır.
+     */
+    private val listeUyariGovdesi: Boolean = liste != null &&
+        gorunenler(liste).none { it.tiklanabilir } &&
+        tum.any { d -> (d.tiklanabilir || d.sinif?.contains("Button") == true) && Etiketler.eslesir(d.etiket, Etiketler.TAMAM, ekIzin = true) }
+
+    /**
+     * Uyarı yazıları listenin dışında aranır; kullanıcının kendi yorumları yanlış alarm vermesin.
+     * Liste bir uyarı penceresinin gövdesiyse içine de bakılır.
+     */
+    val engelVar: Boolean = tum.any { (listeDisi(it) || listeUyariGovdesi) && uyariYazisi(it, Etiketler.ENGEL) }
+    val hataVar: Boolean = tum.any { (listeDisi(it) || listeUyariGovdesi) && uyariYazisi(it, Etiketler.HATA) }
 
     /** Listenin içindeki, yazısı kümeyle eşleşen düğümler (ör. satırlardaki "Takiptesin" düğmeleri). */
     fun listedeBul(kume: Set<String>): List<UiDugum> =
@@ -195,7 +210,9 @@ class EkranAnalizi(
     fun secimModu(tur: Tur): Boolean {
         if (eylemButonu(tur) != null) return true
         if (secButonu != null) return false
-        return iptalButonu != null || (liste?.let { buyukKutular(it).isNotEmpty() || gorunenler(it).any { d -> isaretKutusu(d) } } == true)
+        // Yalnızca seçimi iptal eden düğme sayılır: "Kapat", "Done" gibi düğmeler (ör. bir gönderinin yorum
+        // sayfası) seçim modu değildir.
+        return bul(Etiketler.SECIM_IPTAL).isNotEmpty() || (liste?.let { buyukKutular(it).isNotEmpty() || gorunenler(it).any { d -> isaretKutusu(d) } } == true)
     }
 
     /** Eylem düğmesi basılabilir mi? İçindeki ya da üstündeki düğümlerden biri pasifse (seçim yokken) hayır. */
