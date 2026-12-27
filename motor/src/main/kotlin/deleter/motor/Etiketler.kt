@@ -5,7 +5,9 @@ object Metin {
     private val bosluk = Regex("\\s+")
     private val rakam = Regex("[0-9]+")
     private val noktalama = Regex("[()\\[\\]•·:.,!?\"'«»“”]")
-    private val sayiBul = Regex("([0-9]{1,5})")
+    /** Binlik ayraçlı ("1.234", "1,234", "1 234") ya da düz sayı. */
+    private val sayiBul = Regex("([0-9]{1,3}(?:[.,\u00A0\u202F ][0-9]{3})+|[0-9]{1,7})")
+    private val rakamDisi = Regex("[^0-9]")
 
     /** Küçük harfe çevirir; i/ı/İ/I farkını yok sayar, boşlukları sadeleştirir. */
     fun normal(s: String?): String {
@@ -26,8 +28,8 @@ object Metin {
     fun cekirdek(s: String?): String =
         normal(s).replace(rakam, " ").replace(noktalama, " ").replace(bosluk, " ").trim()
 
-    /** Yazıdaki ilk sayı: "Beğenmekten Vazgeç (12)" -> 12. */
-    fun sayi(s: String?): Int? = sayiBul.find(s ?: "")?.groupValues?.get(1)?.toIntOrNull()
+    /** Yazıdaki ilk sayı: "Beğenmekten Vazgeç (12)" -> 12, "Unlike (1,234)" -> 1234. */
+    fun sayi(s: String?): Int? = sayiBul.find(s ?: "")?.groupValues?.get(1)?.replace(rakamDisi, "")?.toIntOrNull()
 }
 
 /**
