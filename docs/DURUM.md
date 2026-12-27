@@ -3,6 +3,7 @@
 ## 2026-12-22 — V2.0 Etkileşimler (dal `claude/v2-0-etkilesimler`)
 - Yeni türler: hikâye yanıtları, değerlendirmeler, etiketler (eylem "Etiketleri kaldır"), çıkartma yanıtları — aynı seç > sil > onayla akışıyla; son aramalar — tek "Tümünü temizle" düğmesi ve onayla.
 - Bu ekranlar telefonda doğrulanmadı: **deneysel**. Dene her zaman çalışır ve hiçbir şey silmez; Sil yalnızca Deleter'da "Deneysel türlerde silmeye izin ver" açıksa (varsayılan kapalı).
+- "Tümünü temizle" listenin hepsini birden sildiği için önce liste sonuna kadar yalnızca okuyarak kaydırılır ve kayıtlar tek tek sayılır (27 Aralık düzeltmesi). Liste kaydırılabilir görünmese de kaydırılır; ardışık ekranlar örtüşen satırlarıyla birleştirilir. Sayım kesin değilse düğmeye hiç basılmaz ve açık bir mesajla durulur: satırlar birbirinden ayırt edilemiyorsa, kaydırınca liste kesintisiz okunamıyorsa ya da 80 kaydırmada listenin sonuna varılamıyorsa. Toplam günlük sınırdan büyükse yine hiç başlanmaz.
 - Ekran türü, başlıklardan yalnızca biri görünüyorsa belirlenir (Etkileşimler menüsü gibi çok başlıklı ekranlarda başlamaz).
 - V2 türleri "Silinen diğer" sayacında; günlük sınır bütün türler için ortak.
 - V2 ve sonrası dalların derlemeleri ön sürüm olarak, kendi bağlantılarıyla yayınlanıyor; sabit bağlantı V1/V1.1'de kalıyor.
