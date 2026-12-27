@@ -184,6 +184,40 @@ class Motor(
     private var bilinmeyenOkuma = 0
     /** Seçilen sayının parti hedefini aştığı deneme sayısı. */
     private var asimDenemesi = 0
+    /** Bu partide düğme sayacında görülen en büyük sayı; sayaç küçülürse okuma yanlıştır. */
+    private var enBuyukSayac = 0
+    /** Süren uzun beklemenin (dinlenme ya da hata sonrası) kalanı. Parça parça beklenir, ekran her parçada okunur. */
+    private var beklemeKalan = 0L
+    private var beklemeHata = false
+    /** Paneldeki bekleme yazısı için: bu adımdan sonra daha ne kadar beklenecek. */
+    val beklemeKalanMs: Long get() = beklemeKalan
+
+    /**
+     * Uzun beklemeyi en çok [BEKLEME_PARCASI] ms'lik parçalara böler. Her parçadan sonra ekran yalnızca okunur
+     * (dokunulmaz), böylece bekleme sırasında çıkıp kapanan bir engel uyarısı da görülür. Toplam süre değişmez.
+     */
+    private fun uzunBekle(ms: Long, hata: Boolean): Adim {
+        beklemeKalan = ms
+        beklemeHata = hata
+        return beklemeParcasi()
+    }
+
+    private fun beklemeParcasi(): Adim {
+        val p = minOf(BEKLEME_PARCASI, beklemeKalan)
+        beklemeKalan -= p
+        if (beklemeHata) hataAdimi = true else dinlenmeAdimi = true
+        return Adim.Bekle(p, tazeOku = true)
+    }
+
+    /** Hata uyarısında Tamam'a bas, sonra uzun beklemeyi parça parça sürdür. */
+    private fun tamamVeBekle(e: EkranAnalizi, ok: UiDugum?, ms: Long): Adim {
+        if (ok == null) return uzunBekle(ms, hata = true)
+        val ilk = minOf(BEKLEME_PARCASI, ms)
+        beklemeKalan = ms - ilk
+        beklemeHata = true
+        hataAdimi = true
+        return dokun(e, ok, ilk)
+    }
 
     private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
 
@@ -217,7 +251,9 @@ class Motor(
 
     private fun adimIc(e: EkranAnalizi): Adim {
         if (tur.kalici && !deneme && !kaliciOnay) return dur(DurmaNedeni.KALICI_KAPALI)
-        if (e.engelVar) return dur(DurmaNedeni.ENGEL)
+        if (e.engelVar) { beklemeKalan = 0; return dur(DurmaNedeni.ENGEL) }
+        // Dinlenme ya da hata sonrası bekleme sürüyor: yalnızca oku (engel yukarıda denetlendi), hiçbir şeye dokunma.
+        if (beklemeKalan > 0) return beklemeParcasi()
         if (tur.tumunuTemizle) return temizle(e)
         if (tur.satirEylemi) return satir(e)
         if (e.hataVar && faz != Faz.SILINIYOR) {
@@ -228,7 +264,7 @@ class Motor(
             val ok = e.tamamButonu
             faz = Faz.BASLA
             val b = uyum.dinlenmeMs(5_000L * hataSayac)
-            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+            return tamamVeBekle(e, ok, b)
         }
         return when (faz) {
             Faz.BASLA -> basla(e)
@@ -299,6 +335,7 @@ class Motor(
         gecisOncesiSayi = null
         dogrulandi = false
         istenen = 0
+        enBuyukSayac = 0
         sonUzlasma = -1
         dokunulanlar.clear()
         bekleme = 0
@@ -380,6 +417,7 @@ class Motor(
         val ogeler = e.ogeler()
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
         val sayac = e.eylemSayisi(tur)
+        if (sayac != null && sayac > enBuyukSayac) enBuyukSayac = sayac
 
         // 1) İlk geçişin doğrulanması.
         val g = gecis
@@ -528,6 +566,11 @@ class Motor(
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
         }
+        val okunan = e.eylemSayisi(tur)
+        if (okunan != null && okunan < enBuyukSayac) {
+            // Sayaç küçüldü: yazı yanlış okunuyor olabilir (ör. binlik ayraç). Onaylama.
+            return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçim sayacı tutarsız ($okunan, önce $enBuyukSayac); silmeden durdum.")
+        }
         if (n > partiHedef) {
             // Sayaç hedefin üstünde (ör. geç güncellenen sayaç yüzünden fazladan dokunuş): onaylama, partiyi baştan kur.
             if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilen sayı ($n) parti hedefini ($partiHedef) aştı; silmeden durdum.")
@@ -582,7 +625,7 @@ class Motor(
             hataAdimi = true
             val ok = e.tamamButonu
             val b = uyum.dinlenmeMs(5_000L * hataSayac)
-            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+            return tamamVeBekle(e, ok, b)
         }
         val b = e.eylemButonu(tur)
         // Instagram 459: silmeden sonra seçim modu açık kalabilir; düğme yazısında sayı yok, seçim boşalınca pasifleşir.
@@ -600,8 +643,7 @@ class Motor(
         faz = Faz.BASLA
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
-        dinlenmeAdimi = true
-        return Adim.Bekle(uyum.dinlenmeMs(ara))
+        return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
 
     // ---- Satır eylemli ekranlar (takipten çıkma) ----
@@ -710,9 +752,8 @@ class Motor(
         satirAsama = 0
         bekleme = 0
         if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
-        dinlenmeAdimi = true
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.takipArasi(rastgele)
-        return Adim.Bekle(uyum.dinlenmeMs(ara))
+        return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
 
     // ---- "Tümünü temizle" ekranları (Son aramalar) ----
@@ -827,6 +868,8 @@ class Motor(
         const val KAYDIRMA_SONRASI = 120L
         /** Bir partide en fazla bu kadar kaydırılır. */
         const val KAYDIRMA_SINIRI = 80
+        /** Uzun beklemeler bu kadarlık parçalara bölünür; aralarda ekran yalnızca okunur. */
+        const val BEKLEME_PARCASI = 1_000L
         /** Silmenin bitmesi bu kadar okumadan (~3 sn) uzun sürerse Instagram yavaş sayılır. */
         const val YAVAS_SILME = 12
     }
