@@ -166,6 +166,10 @@ class EkranAnalizi(
 
     fun eylemButonu(tur: Tur): UiDugum? = eylemButonlari(tur).firstOrNull()
 
+    /** Onay penceresinin sorusundaki sayı ("312 gönderiyi beğenmekten vazgeçilsin mi?"), varsa. */
+    fun onaySorusuSayisi(): Int? = tum.filter { listeDisi(it) && (it.metin?.trim()?.endsWith("?") == true) }
+        .mapNotNull { Metin.sayi(it.metin) }.maxOrNull()
+
     /** Eylem düğmesindeki sayı ("Beğenmekten Vazgeç (3)" -> 3); iç içe düğümlerden hangisinde yazıyorsa. */
     fun eylemSayisi(tur: Tur): Int? = eylemButonlari(tur).firstNotNullOfOrNull { Metin.sayi(it.etiket) }
 
