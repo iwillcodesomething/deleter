@@ -24,6 +24,8 @@
 - Tanı raporunda arayüz kelimesiyle gelen uzun ya da birden çok sayı grubu ("Tamam 0532 …" gibi telefon numaraları) gizlenir; yalnızca kısa seçim sayaçları açık kalır.
 - Instagram'ın işlem engeli penceresi, yazısı pencerenin kaydırılabilir gövdesindeyken de tanınır. 1.0.0 bu durumda engeli kaçırıp 24 saatlik beklemeyi başlatmayabiliyordu.
 - Bir gönderinin yorum sayfasındaki "Kapat" gibi düğmeler artık seçim modu sanılmaz; seçim modu yalnızca İptal/Cancel ya da işaret kutularıyla tanınır, satırlara dokunulmaz.
+- Partiler arasındaki dinlenmede ve hata sonrası beklemede ekran her saniye yalnızca okunur (hiçbir şeye dokunulmaz). Dinlenme sırasında çıkıp kapanan bir işlem engeli uyarısı da görülür ve Deleter durur; 1.0.0 bunu kaçırıp silmeye devam edebiliyordu. Dinlenmenin süresi değişmedi.
+- Seçim sayacı binlik ayraçla ("1.234", "1,234") yazılınca doğru okunur. Sayaç seçim sırasında küçülürse silmeden durur. 1.0.0 "1.000"i 1 okuyup günlük sınırı aşabiliyordu.
 
 ## Değişmeyenler
 - Günlük sınır ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (sınır ve denetim testleri).
