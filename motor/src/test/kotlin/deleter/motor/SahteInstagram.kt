@@ -43,6 +43,10 @@ class SahteInstagram(
     val secili = LinkedHashSet<Int>() // sıradaki öğe indeksleri
     var onayAcik = false
     var engel = false
+    /** Eylem düğmesindeki sayının yazımı (ör. binlik ayraçlı "1.234"). */
+    var sayiYazimi: (Int) -> String = { it.toString() }
+    /** Bir kaydırmada kaç kare ilerlenir (gerçek telefonda 12'den farklı olabilir). */
+    var kaydirmaAdimi = 12
     var silinen = 0
     var acilanGonderi = false
     private var ilkOge = 0 // kaydırma
@@ -92,7 +96,7 @@ class SahteInstagram(
         val altCubuk = mutableListOf<UiDugum>()
         val eylemAdi = if (ingilizce) tur.enEylem else tur.trEylem
         if (secimModu) {
-            altCubuk += UiDugum(yeniNo("eylem"), "android.widget.Button", metin = "$eylemAdi (${secili.size})", tiklanabilir = true, etkin = secili.isNotEmpty(), sinir = Dikdortgen(0, 2150, ekranGen, 2300))
+            altCubuk += UiDugum(yeniNo("eylem"), "android.widget.Button", metin = "$eylemAdi (${sayiYazimi(secili.size)})", tiklanabilir = true, etkin = secili.isNotEmpty(), sinir = Dikdortgen(0, 2150, ekranGen, 2300))
         }
         val pencereler = mutableListOf(UiDugum(yeniNo("pencere"), "android.widget.FrameLayout", sinir = Dikdortgen(0, 0, ekranGen, 2340), cocuklar = ustCubuk + liste + altCubuk))
         if (onayAcik) {
@@ -150,7 +154,7 @@ class SahteInstagram(
         when (a) {
             is Adim.Dokun -> dokun(a)
             is Adim.Coklu -> { a.dokunuslar.forEach { dokun(it) }; a.kaydir?.let { uygula(it) } }
-            is Adim.Kaydir -> ilkOge = minOf(ilkOge + 12, maxOf(0, (toplam - 15 + 2) / 3 * 3))
+            is Adim.Kaydir -> ilkOge = minOf(ilkOge + kaydirmaAdimi, maxOf(0, (toplam - 15 + 2) / 3 * 3))
             is Adim.Geri -> { if (onayAcik) onayAcik = false else if (secimModu) { secimModu = false; secili.clear() } }
             else -> Unit
         }

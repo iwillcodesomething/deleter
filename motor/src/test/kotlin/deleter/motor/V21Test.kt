@@ -140,13 +140,16 @@ class V21Test {
         val m = Motor(Tur.TAKIP, deneme = false, hiz = HizAyari.TEMKINLI, gunlukKalan = 1000, rastgele = Random(51))
         val dinlenmeler = ArrayList<Long>()
         var n = 0
+        // Dinlenme 1 sn'lik okuma parçalarına bölünür; art arda parçalar tek dinlenme sayılır.
+        var suren = 0L
         while (true) {
             val a = m.adim(s.goruntu())
             if (a is Adim.Dur) break
-            if (m.sonAsama == Asama.DINLENME) dinlenmeler += a.sonraBekle
+            if (m.sonAsama == Asama.DINLENME) suren += a.sonraBekle else if (suren > 0) { dinlenmeler += suren; suren = 0 }
             s.uygula(a)
-            check(n++ < 2000)
+            check(n++ < 5000)
         }
+        if (suren > 0) dinlenmeler += suren
         assertEquals(6, dinlenmeler.size, "her hesaptan sonra bir dinlenme")
         assertTrue(dinlenmeler.all { it >= HizAyari.TEMKINLI.takipArasiMinMs }, "$dinlenmeler")
     }
