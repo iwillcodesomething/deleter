@@ -22,6 +22,8 @@
 - Sayaçlar diske hemen yazılır; parti sonrası uygulama kapansa da bugünkü sayı kaybolmaz.
 - Ekran türü her parti başında ve silmeden önce yeniden denetlenir. Dinlenme sırasında Instagram'da başka bir ekrana (ör. Gönderiler) geçilirse hiçbir şeye dokunmadan durur. 1.0.0 yalnızca ilk partide denetliyordu.
 - Tanı raporunda arayüz kelimesiyle gelen uzun ya da birden çok sayı grubu ("Tamam 0532 …" gibi telefon numaraları) gizlenir; yalnızca kısa seçim sayaçları açık kalır.
+- Instagram'ın işlem engeli penceresi, yazısı pencerenin kaydırılabilir gövdesindeyken de tanınır. 1.0.0 bu durumda engeli kaçırıp 24 saatlik beklemeyi başlatmayabiliyordu.
+- Bir gönderinin yorum sayfasındaki "Kapat" gibi düğmeler artık seçim modu sanılmaz; seçim modu yalnızca İptal/Cancel ya da işaret kutularıyla tanınır, satırlara dokunulmaz.
 
 ## Değişmeyenler
 - Günlük sınır ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (sınır ve denetim testleri).
