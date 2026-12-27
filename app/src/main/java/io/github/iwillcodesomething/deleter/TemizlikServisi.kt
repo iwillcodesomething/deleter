@@ -308,8 +308,10 @@ class TemizlikServisi : AccessibilityService() {
             if (m.deneme) append("Deneme sürüyor…") else append("Silinen: ${m.silinen} ${m.tur.ad}, parti ${m.partiSayisi}")
             if (m.faz == Motor.Faz.SECILIYOR) append("\nSeçili: ${m.secilen}")
             if (sonSecimOzeti.isNotEmpty()) append('\n').append(sonSecimOzeti)
-            if (bekle >= 5_000) append("\nInstagram'ı yormamak için ${bekle / 1000} sn bekliyorum.")
-            if (bekle >= 5_000 && m.uyum.dinlenme > 1.0) append(" Instagram yavaş yanıt verdiği için bekleme uzatıldı.")
+            // Dinlenme 1 sn'lik okuma parçalarına bölünür; yazı kalan toplam süreyi gösterir.
+            val toplamBekle = bekle + m.beklemeKalanMs
+            if (toplamBekle >= 5_000) append("\nInstagram'ı yormamak için ${toplamBekle / 1000} sn bekliyorum.")
+            if (toplamBekle >= 5_000 && m.uyum.dinlenme > 1.0) append(" Instagram yavaş yanıt verdiği için bekleme uzatıldı.")
         }
         mesaj(metin)
         val no = calismaNo
