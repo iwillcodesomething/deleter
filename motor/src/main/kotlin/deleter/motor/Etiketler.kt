@@ -46,6 +46,8 @@ object Etiketler {
     val ETIKET_KALDIR = kume("Remove tags", "Remove tag", "Remove", "Etiketleri kaldır", "Etiketi kaldır", "Kaldır")
     val TUMUNU_TEMIZLE = kume("Clear all", "Tümünü temizle", "Tümünü Temizle", "Hepsini temizle", "Clear search history", "Arama geçmişini temizle")
     val IPTAL = kume("Cancel", "İptal", "Vazgeç", "Done", "Bitti", "Kapat", "Close")
+    /** Seçim modunu kapatan düğme; seçim modunun işareti olarak yalnızca bunlar sayılır. */
+    val SECIM_IPTAL = kume("Cancel", "İptal", "Vazgeç")
     val TAMAM = kume("OK", "Tamam", "Anladım", "Got it", "Dismiss")
 
     val BEGENI_BASLIK = kume("Likes", "Beğeniler", "Beğenmeler", "Beğendiklerin", "Beğendiğin gönderiler", "Beğenilerin")
