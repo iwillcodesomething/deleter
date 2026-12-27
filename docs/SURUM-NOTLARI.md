@@ -26,6 +26,8 @@
 - Bir gönderinin yorum sayfasındaki "Kapat" gibi düğmeler artık seçim modu sanılmaz; seçim modu yalnızca İptal/Cancel ya da işaret kutularıyla tanınır, satırlara dokunulmaz.
 - Partiler arasındaki dinlenmede ve hata sonrası beklemede ekran her saniye yalnızca okunur (hiçbir şeye dokunulmaz). Dinlenme sırasında çıkıp kapanan bir işlem engeli uyarısı da görülür ve Deleter durur; 1.0.0 bunu kaçırıp silmeye devam edebiliyordu. Dinlenmenin süresi değişmedi.
 - Seçim sayacı binlik ayraçla ("1.234", "1,234") yazılınca doğru okunur. Sayaç seçim sırasında küçülürse silmeden durur. 1.0.0 "1.000"i 1 okuyup günlük sınırı aşabiliyordu.
+- Günlük sınırı dolduran son partiden sonra 5 saniye daha yalnızca okuyarak izlenir; bu sırada çıkan işlem engeli uyarısı da görülür ve 24 saatlik bekleme başlar. 1.0.0 sınıra varınca hemen duruyor, son partinin engelini kaçırabiliyordu.
+- Onay penceresine basmadan hemen önce düğmedeki sayı ve pencerenin sorusundaki sayı yeniden okunur. Seçim ekrana geç yansıyıp sayı sayılandan büyük çıkarsa onaylanmaz, parti baştan kurulur; üç kez olursa silmeden durulur. Sınır: Instagram sayıyı ne düğmede ne pencerede gösterirse bu denetim yapılamaz; o zaman yalnızca dokunulan sayı sayılır.
 
 ## Değişmeyenler
 - Günlük sınır ve partiler arası dinlenme aynı; hiçbirini atlayan bir yol yok (sınır ve denetim testleri).
