@@ -19,7 +19,13 @@ private fun calistir(goruntu: () -> EkranAnalizi, uygula: (Adim) -> Unit, m: Mot
 }
 
 /** "Son aramalar" benzeri ekran: satırlar, üstte "Tümünü temizle", onay penceresi. */
-class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorulmaz: Boolean = false) {
+class SahteAramalar(
+    var adet: Int, val ingilizce: Boolean = false, val onaySorulmaz: Boolean = false,
+    /** Liste düğümü kaydırılabilir görünür mü (S25+ ızgarası gibi görünmeyebilir; parmakla yine kayar). */
+    val listeKayar: Boolean = true,
+    /** Bütün satırlar aynı yazıyı taşır. */
+    val ayniYazi: Boolean = false,
+) {
     var onayAcik = false
     var dokunus = 0
     /** Başlığı değiştirir (başka bir ekrana geçilmiş gibi). */
@@ -44,11 +50,11 @@ class SahteAramalar(var adet: Int, val ingilizce: Boolean = false, val onaySorul
         val satirlar = (bas until minOf(adet, bas + 12)).map { i ->
             val y = 400 + (i - bas) * 140
             d("satir", "android.view.ViewGroup", Dikdortgen(0, y, 1080, y + 130), tik = true, c = listOf(
-                d("ad", "android.widget.TextView", Dikdortgen(150, y + 20, 800, y + 110), "arama.$i"),
+                d("ad", "android.widget.TextView", Dikdortgen(150, y + 20, 800, y + 110), if (ayniYazi) "arama" else "arama.$i"),
             ))
         }
         val tumu = if (adet > 0) listOf(d("temizle", "android.widget.Button", Dikdortgen(700, 260, 1060, 340), temizle, tik = true)) else emptyList()
-        val liste = d("liste", "androidx.recyclerview.widget.RecyclerView", Dikdortgen(0, 380, 1080, 2300), kayar = true, c = satirlar)
+        val liste = d("liste", "androidx.recyclerview.widget.RecyclerView", Dikdortgen(0, 380, 1080, 2300), kayar = listeKayar, c = satirlar)
         val pencereler = mutableListOf(d("pencere", "android.widget.FrameLayout", Dikdortgen(0, 0, 1080, 2340), c = ust + tumu + liste))
         if (onayAcik) {
             pencereler += d("diyalog", "android.widget.FrameLayout", Dikdortgen(100, 900, 980, 1700), c = listOf(
