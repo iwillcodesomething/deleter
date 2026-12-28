@@ -338,7 +338,9 @@ class TemizlikServisi : AccessibilityService() {
         }
     }
 
-    private fun gezginBitir(d: Adim.Dur) {
+    private fun gezginBitir(d0: Adim.Dur) {
+        // Durma anında ekranda işlem engeli varsa neden ENGEL olur (bkz. bitir).
+        val d = DurmaKarari.son(d0, durmaEkrani())
         gezgin = null
         calisiyor = false
         ana.removeCallbacks(dongu)
