@@ -25,7 +25,7 @@
 - 72 test geçiyor (4 yeni).
 
 ## 2026-12-22 — V2.3 Ekranlara kendiliğinden gitme (dal `claude/v2-3-gezinme`)
-- Git'in dokunuşları da üstteki pencere denetiminden geçer (28 Aralık): Instagram'ın üstünde başka bir uygulama ya da okunamayan bir pencere varsa dokunulmaz, kısa süre yeniden okunur, sürerse durulur; bekletilen adım ancak ekran değişmediyse uygulanır. Git sırasında işlem engeli görülürse 24 saat beklemesi başlar ve Sil o süre kapalı kalır.
+- Git'in dokunuşları da üstteki pencere denetiminden geçer (28 Aralık): Instagram'ın üstünde başka bir uygulama ya da okunamayan bir pencere varsa dokunulmaz, kısa süre yeniden okunur, sürerse durulur; bekletilen adım ancak ekran değişmediyse uygulanır. Git sırasında işlem engeli görülürse 24 saat beklemesi başlar ve Sil o süre kapalı kalır. Git hangi nedenle durursa dursun, o anda ekranda engel uyarısı varsa da bekleme başlar.
 - Panelde **Git**: Instagram'ın herhangi bir ekranından, Deleter'da seçilen hedefe gider (Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Çıkartma yanıtları, Etiketler, Son aramalar, Gönderiler, Reels, Kaydedilenler > Tüm gönderiler).
 - Her okumada yolun en ileri görünen adımına basar (Profil > Seçenekler > Hareketlerin > ...), yolun ortasından devam eder. Yalnızca yol üzerindeki gezinme yazılarına dokunur; bir yazı üç kez açılmazsa ya da yolun hiçbir adımı ekranda yoksa durur. Takip edilenler elle açılır.
 - 68 test geçiyor (5 yeni; Türkçe ve İngilizce menü ağacıyla).

@@ -160,8 +160,8 @@ class AdimKapisi(instagram: String, kendi: String) {
         bekleyen = null
         bekleyenKok = null
         val adim = if (b != null && eski != null) {
-            BekleyenAdim.yenile(eski, kok, b)
-                ?: return Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Beklerken Instagram ekranı değişti; dokunmadan durdum.")
+            BekleyenAdim.yenile(eski, kok, b) ?: return DurmaKarari.son(
+                Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Beklerken Instagram ekranı değişti; dokunmadan durdum."), EkranAnalizi(kok))
         } else {
             uret()
         }
