@@ -109,3 +109,36 @@ class PencereBekcisi(private val instagram: String, private val kendi: String) {
         }
     }
 }
+
+/**
+ * Pencereler yüzünden bekletilmiş bir adımın, beklemeden sonra hâlâ uygulanabilir olup olmadığı.
+ * Motor yeniden çağrılmaz (durumu kaymasın); Instagram ekranı taze okunur ve adımın üretildiği ekranla
+ * karşılaştırılır. Ekranın bütün düğümleri (yazı, açıklama, işaret, alan; onay penceresi ve seçim sayacı
+ * dahil) aynıysa adım taze düğüm numaralarıyla döner. En küçük fark varsa null: dokunulmaz. Onay
+ * adımında parti zaten sayılmış olduğundan durmak ne çifte sayım ne ikinci onay doğurur.
+ */
+object BekleyenAdim {
+    private fun imza(d: UiDugum): String = listOf(
+        d.sinif, d.metin, d.aciklama, d.kimlik, d.tiklanabilir, d.kaydirilabilir, d.secili, d.isaretlenebilir,
+        d.isaretli, d.etkin, d.gorunur, d.sinir,
+    ).joinToString("\u0001")
+
+    fun yenile(eski: UiDugum, yeni: UiDugum, adim: Adim): Adim? {
+        val e = eski.hepsi().toList()
+        val y = yeni.hepsi().toList()
+        if (e.size != y.size || e.indices.any { imza(e[it]) != imza(y[it]) }) return null
+        val yer = HashMap<Int, Int>()
+        e.forEachIndexed { i, d -> yer.putIfAbsent(d.no, y[i].no) }
+        fun no(n: Int): Int? = yer[n]
+        return when (adim) {
+            is Adim.Dokun -> no(adim.no)?.let { adim.copy(no = it) }
+            is Adim.Kaydir -> no(adim.no)?.let { adim.copy(no = it) }
+            is Adim.Coklu -> {
+                val d = adim.dokunuslar.map { k -> no(k.no)?.let { k.copy(no = it) } ?: return null }
+                val k = adim.kaydir?.let { kk -> no(kk.no)?.let { kk.copy(no = it) } ?: return null }
+                adim.copy(dokunuslar = d, kaydir = k)
+            }
+            else -> adim
+        }
+    }
+}
