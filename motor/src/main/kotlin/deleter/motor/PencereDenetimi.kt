@@ -142,3 +142,11 @@ object BekleyenAdim {
         }
     }
 }
+
+/**
+ * Bir adım kaynağı (ör. [Gezgin]) ile dokunuş arasındaki kapı. (Şimdilik uygulamadaki eski "Git"
+ * davranışı: adım olduğu gibi geçer.)
+ */
+class AdimKapisi(instagram: String, kendi: String) {
+    fun adim(kok: UiDugum, pencereler: List<PencereBilgisi>?, uret: () -> Adim): Adim = uret()
+}

@@ -47,6 +47,9 @@ data class Ilerleme(
         if (tur == Tur.TAKIP) (hiz.takipGunluk - gunuGuncelle(bugun).takipGun).coerceAtLeast(0) else gunlukKalan(hiz, bugun)
 
     /** Engelden sonra önerilen bekleme bitti mi? */
+    /** Bir çalışma (silme ya da Git) bu nedenle durunca kayda geçecek hâl. (Şimdilik değişmez.) */
+    fun durdu(neden: DurmaNedeni, simdi: Long): Ilerleme = this
+
     fun engelBekleniyor(simdi: Long): Boolean = sonEngel > 0 && simdi - sonEngel < ENGEL_BEKLEME_MS
 
     companion object {
