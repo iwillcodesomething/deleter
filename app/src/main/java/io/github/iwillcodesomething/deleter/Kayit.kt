@@ -3,6 +3,7 @@ package io.github.iwillcodesomething.deleter
 import android.content.Context
 import deleter.motor.HizAyari
 import deleter.motor.Ilerleme
+import deleter.motor.Tani
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -17,7 +18,8 @@ class Kayit(baglam: Context) {
         gun = p.getString("gun", "") ?: "",
         gunSayi = p.getInt("gunSayi", 0),
         sonEngel = p.getLong("sonEngel", 0L),
-        sonDurum = p.getString("sonDurum", "") ?: "",
+        // Eski sürümlerin kaydında başka uygulamanın paket adı kalmış olabilir.
+        sonDurum = Tani.paketGizle(p.getString("sonDurum", "") ?: ""),
     )
 
     fun yaz(i: Ilerleme) {
@@ -59,7 +61,7 @@ class Kayit(baglam: Context) {
         }
 
     var sonDeneme: String
-        get() = p.getString("sonDeneme", "") ?: ""
+        get() = Tani.paketGizle(p.getString("sonDeneme", "") ?: "")
         set(v) {
             p.edit().putString("sonDeneme", v).apply()
         }

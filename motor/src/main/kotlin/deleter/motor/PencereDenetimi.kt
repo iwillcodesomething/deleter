@@ -25,32 +25,81 @@ sealed class PencereSonucu {
 
 /**
  * Bir dokunuş ya da kaydırmanın Instagram'a gidip gitmeyeceğine karar verir. Android'den bağımsızdır.
- * (Şimdilik uygulamadaki eski davranışın kopyası.)
+ *
+ * Belirsizlikte dokunulmaz: pencereler okunamazsa, Instagram penceresi bulunamazsa ya da içeriği okunamayan
+ * bir pencere dokunuş noktasını veya kaydırma yolunu örterse kısa süre sonra yeniden okunur; bu
+ * [BEKLEME_SINIRI] okumadan uzun sürerse durulur. Başka bir uygulamanın ya da sistemin okunabilen penceresi
+ * örtüyorsa hemen durulur (Coklu'da yalnız örtülü kareler çıkarılır). Deleter'ın kendi paneli,
+ * erişilebilirlik katmanları, Instagram'ın kendi pencereleri (onay penceresi) ve dokunuş noktasını örtmeyen
+ * pencereler (durum ve gezinme çubuğu) çalışmayı durdurmaz. Mesajlarda paket adı yerine pencere türü yazılır.
  */
 class PencereBekcisi(private val instagram: String, private val kendi: String) {
+    private var ardArda = 0
+
+    private enum class Ortu { ACIK, OKUNAMADI, YABANCI }
+    private class Durum(val ortu: Ortu, val tur: PencereTuru? = null)
+
     fun denetle(pencereler: List<PencereBilgisi>?, adim: Adim): PencereSonucu {
-        val ws = pencereler ?: return PencereSonucu.Uygula(adim)
-        val taban = ws.filter { it.tur == PencereTuru.UYGULAMA && it.paket == instagram }.minOfOrNull { it.katman }
-            ?: return PencereSonucu.Uygula(adim)
-        val ortu = ws.filter { w ->
-            w.katman > taban && w.tur != PencereTuru.ERISILEBILIRLIK && w.paket != null && w.paket != instagram && w.paket != kendi
+        val noktalar: List<Pair<Int, Int>> = when (adim) {
+            is Adim.Dokun -> listOf(adim.x to adim.y)
+            is Adim.Kaydir -> kaydirmaYolu(adim.sinir)
+            is Adim.Coklu -> adim.dokunuslar.map { it.x to it.y } + (adim.kaydir?.let { kaydirmaYolu(it.sinir) } ?: emptyList())
+            else -> emptyList()
         }
-        if (ortu.isEmpty()) return PencereSonucu.Uygula(adim)
+        if (noktalar.isEmpty()) return uygula(adim)
+        val ws = pencereler ?: return bekle("Pencereler okunamadı.")
+        val taban = ws.filter { it.tur == PencereTuru.UYGULAMA && it.paket == instagram }.minOfOrNull { it.katman }
+            ?: return bekle("Instagram penceresi bulunamadı.")
+        val ustte = ws.filter { w ->
+            w.katman > taban && w.tur != PencereTuru.ERISILEBILIRLIK && w.paket != instagram && w.paket != kendi
+        }
+        fun durum(x: Int, y: Int): Durum {
+            val ortenler = ustte.filter { it.alan.icerir(x, y) }
+            ortenler.firstOrNull { it.paket != null }?.let { return Durum(Ortu.YABANCI, it.tur) }
+            return if (ortenler.isNotEmpty()) Durum(Ortu.OKUNAMADI) else Durum(Ortu.ACIK)
+        }
         return when (adim) {
-            is Adim.Dokun -> if (ortu.any { it.alan.icerir(adim.x, adim.y) })
-                PencereSonucu.Dur("Instagram'ın üstünde başka bir pencere (${ortu.first().paket}) vardı; dokunmadan durdum.")
-            else PencereSonucu.Uygula(adim)
             is Adim.Coklu -> {
-                val acik = adim.dokunuslar.filter { d -> ortu.none { it.alan.icerir(d.x, d.y) } }
-                if (acik.isEmpty() && adim.dokunuslar.isNotEmpty())
-                    PencereSonucu.Dur("Instagram'ın üstünde başka bir pencere (${ortu.first().paket}) vardı; dokunmadan durdum.")
-                else PencereSonucu.Uygula(adim.copy(dokunuslar = acik))
+                val kaydirma = adim.kaydir?.let { k -> kaydirmaYolu(k.sinir).map { durum(it.first, it.second) } } ?: emptyList()
+                kaydirma.firstOrNull { it.ortu == Ortu.YABANCI }?.let { return dur(it.tur) }
+                val kareler = adim.dokunuslar.map { durum(it.x, it.y) }
+                if (kaydirma.any { it.ortu == Ortu.OKUNAMADI } || kareler.any { it.ortu == Ortu.OKUNAMADI })
+                    return bekle("İçeriği okunamayan bir pencere dokunulacak yeri örtüyor.")
+                // Üstü başka uygulamanın penceresiyle örtülü karelere dokunma; motor onları kaçan dokunuş sayıp yeniden dener.
+                val acik = adim.dokunuslar.filterIndexed { i, _ -> kareler[i].ortu == Ortu.ACIK }
+                if (acik.isEmpty() && adim.dokunuslar.isNotEmpty()) return dur(kareler.first().tur)
+                uygula(adim.copy(dokunuslar = acik))
             }
-            else -> PencereSonucu.Uygula(adim)
+            else -> {
+                val d = noktalar.map { durum(it.first, it.second) }
+                d.firstOrNull { it.ortu == Ortu.YABANCI }?.let { return dur(it.tur) }
+                if (d.any { it.ortu == Ortu.OKUNAMADI }) return bekle("İçeriği okunamayan bir pencere dokunulacak yeri örtüyor.")
+                uygula(adim)
+            }
         }
     }
 
+    private fun uygula(a: Adim): PencereSonucu { ardArda = 0; return PencereSonucu.Uygula(a) }
+
+    private fun bekle(neden: String): PencereSonucu {
+        ardArda++
+        if (ardArda > BEKLEME_SINIRI) {
+            ardArda = 0
+            return PencereSonucu.Dur("$neden Birkaç kez yeniden okudum, değişmedi; dokunmadan durdum.")
+        }
+        return PencereSonucu.Bekle(BEKLEME_MS, neden)
+    }
+
+    private fun dur(t: PencereTuru?): PencereSonucu {
+        ardArda = 0
+        return PencereSonucu.Dur("Instagram'ın üstünde ${(t ?: PencereTuru.DIGER).ad} vardı; dokunmadan durdum.")
+    }
+
     companion object {
+        /** Belirsizlikte en fazla bu kadar yeniden okunur (yaklaşık 2 sn). */
+        const val BEKLEME_SINIRI = 8
+        const val BEKLEME_MS = 250L
+
         /** Parmakla kaydırmanın geçtiği noktalar (uygulamadaki parmakKaydir ile aynı yol). */
         fun kaydirmaYolu(s: Dikdortgen): List<Pair<Int, Int>> {
             val x = s.sol + (s.gen * 0.7f).toInt()

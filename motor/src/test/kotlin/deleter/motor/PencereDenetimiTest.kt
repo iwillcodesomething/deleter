@@ -22,9 +22,9 @@ class PencereDenetimiTest {
         val okunamayan = PencereBilgisi(PencereTuru.UYGULAMA, 3, null, Dikdortgen(100, 900, 980, 1700))
         val ilk = b.denetle(listOf(instagram, okunamayan), dokun)
         assertIs<PencereSonucu.Bekle>(ilk)
-        var son: PencereSonucu = ilk
-        repeat(20) { son = b.denetle(listOf(instagram, okunamayan), dokun) }
-        assertIs<PencereSonucu.Dur>(son)
+        val sonra = (1..PencereBekcisi.BEKLEME_SINIRI).map { b.denetle(listOf(instagram, okunamayan), dokun) }
+        assertTrue(sonra.dropLast(1).all { it is PencereSonucu.Bekle })
+        assertIs<PencereSonucu.Dur>(sonra.last())
     }
 
     @Test
@@ -32,9 +32,9 @@ class PencereDenetimiTest {
         for (ws in listOf(null, listOf(PencereBilgisi(PencereTuru.UYGULAMA, 1, "com.baska", tamEkran)), emptyList())) {
             val b = bekci()
             assertIs<PencereSonucu.Bekle>(b.denetle(ws, dokun), "$ws")
-            var son: PencereSonucu = PencereSonucu.Uygula(dokun)
-            repeat(20) { son = b.denetle(ws, dokun) }
-            assertIs<PencereSonucu.Dur>(son, "$ws")
+            val sonra = (1..PencereBekcisi.BEKLEME_SINIRI).map { b.denetle(ws, dokun) }
+            assertTrue(sonra.none { it is PencereSonucu.Uygula }, "$ws")
+            assertIs<PencereSonucu.Dur>(sonra.last(), "$ws")
         }
     }
 

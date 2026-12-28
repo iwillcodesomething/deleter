@@ -6,8 +6,10 @@ package deleter.motor
  * yalnızca bilinen arayüz yazıları (Seç, Sil, Beğeniler...) ve görünüm kimlikleri açık kalır.
  */
 object Tani {
-    /** Eski kayıtlarda kalmış olabilecek paket adlarını gizler. (Şimdilik değiştirmez.) */
-    fun paketGizle(metin: String): String = metin
+    private val PAKET = Regex("""\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2,}\b""")
+
+    /** Eski sürümlerin kayıtlarında kalmış olabilecek uygulama paket adlarını ("com.ornek.uygulama") gizler. */
+    fun paketGizle(metin: String): String = PAKET.replace(metin, "başka bir uygulama")
 
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
