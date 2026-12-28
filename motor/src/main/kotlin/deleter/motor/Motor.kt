@@ -287,7 +287,9 @@ class Motor(
         Tur.CIKARTMA -> setOf(EkranTuru.CIKARTMA_YANITLARI)
         Tur.ARAMA -> setOf(EkranTuru.SON_ARAMALAR)
         Tur.KAYDEDILEN -> setOf(EkranTuru.KAYDEDILENLER)
-        Tur.GONDERI_ARSIV, Tur.GONDERI_SIL -> setOf(EkranTuru.GONDERILER)
+        // Reels yalnız arşivlenir; kalıcı silme yalnız Gönderiler ekranında.
+        Tur.GONDERI_ARSIV -> setOf(EkranTuru.GONDERILER, EkranTuru.REELS)
+        Tur.GONDERI_SIL -> setOf(EkranTuru.GONDERILER)
         Tur.TAKIP -> setOf(EkranTuru.TAKIP)
     }
 
