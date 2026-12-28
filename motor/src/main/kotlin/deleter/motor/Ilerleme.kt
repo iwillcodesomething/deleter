@@ -47,8 +47,8 @@ data class Ilerleme(
         if (tur == Tur.TAKIP) (hiz.takipGunluk - gunuGuncelle(bugun).takipGun).coerceAtLeast(0) else gunlukKalan(hiz, bugun)
 
     /** Engelden sonra önerilen bekleme bitti mi? */
-    /** Bir çalışma (silme ya da Git) bu nedenle durunca kayda geçecek hâl. (Şimdilik değişmez.) */
-    fun durdu(neden: DurmaNedeni, simdi: Long): Ilerleme = this
+    /** Bir çalışma (silme ya da Git) bu nedenle durunca kayda geçecek hâl: işlem engeli 24 saat beklemesini başlatır. */
+    fun durdu(neden: DurmaNedeni, simdi: Long): Ilerleme = if (neden == DurmaNedeni.ENGEL) copy(sonEngel = simdi) else this
 
     fun engelBekleniyor(simdi: Long): Boolean = sonEngel > 0 && simdi - sonEngel < ENGEL_BEKLEME_MS
 

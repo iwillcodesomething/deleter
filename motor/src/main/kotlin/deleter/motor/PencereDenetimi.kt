@@ -144,9 +144,36 @@ object BekleyenAdim {
 }
 
 /**
- * Bir adım kaynağı (ör. [Gezgin]) ile dokunuş arasındaki kapı. (Şimdilik uygulamadaki eski "Git"
- * davranışı: adım olduğu gibi geçer.)
+ * Bir adım kaynağı (ör. [Gezgin]) ile dokunuş arasındaki kapı: her adım [PencereBekcisi]'nden geçer.
+ * Belirsizlikte adım bekletilir ve [Adim.Bekle] döner (uygulanacak bir şey yok); sonraki çağrıda yeni adım
+ * üretilmez, bekletilen adım taze okunan ekranla [BekleyenAdim.yenile]'den geçer, ekran değiştiyse durulur.
+ * Dönen [Adim.Dur] çalışmayı bitirir; öteki adımlar olduğu gibi uygulanır.
  */
 class AdimKapisi(instagram: String, kendi: String) {
-    fun adim(kok: UiDugum, pencereler: List<PencereBilgisi>?, uret: () -> Adim): Adim = uret()
+    private val bekci = PencereBekcisi(instagram, kendi)
+    private var bekleyen: Adim? = null
+    private var bekleyenKok: UiDugum? = null
+
+    fun adim(kok: UiDugum, pencereler: List<PencereBilgisi>?, uret: () -> Adim): Adim {
+        val b = bekleyen
+        val eski = bekleyenKok
+        bekleyen = null
+        bekleyenKok = null
+        val adim = if (b != null && eski != null) {
+            BekleyenAdim.yenile(eski, kok, b)
+                ?: return Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Beklerken Instagram ekranı değişti; dokunmadan durdum.")
+        } else {
+            uret()
+        }
+        if (adim is Adim.Dur) return adim
+        return when (val k = bekci.denetle(pencereler, adim)) {
+            is PencereSonucu.Uygula -> k.adim
+            is PencereSonucu.Dur -> Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, k.ayrinti)
+            is PencereSonucu.Bekle -> {
+                bekleyen = adim
+                bekleyenKok = kok
+                Adim.Bekle(k.ms, tazeOku = true)
+            }
+        }
+    }
 }
