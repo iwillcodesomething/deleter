@@ -7,7 +7,7 @@
 - **Doğrulanmadı:** menü yazıları (Seçenekler düğmesinin açıklaması, Fotoğraflar ve videolar) telefonda.
 
 ## 2026-12-22 — V2.2 Gönderiler: önce arşiv (dal `claude/v2-2-arsiv`)
-- Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir.
+- Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir. Reels ekranında yalnız arşivleme açıktır; kalıcı silme yalnız Gönderiler ekranında yapılır, Reels'te açıksa dokunmadan durulur (28 Aralık). Bir iş hangi ekranda başladıysa o ekranda sürer: Gönderiler'de başlayan iş Reels'e, Kaydedilenler'de başlayan iş başka bir ekrana geçilince durur. Kaydedilenler'in "Tüm gönderiler" ekranı da Kaydedilenler sayılır.
 - Kalıcı silme ayrı bir tür; varsayılan kapalı. Açmak için: (1) Deleter'da "Gönderileri kalıcı silmeye izin ver" kutusu, (2) açılan onay penceresinde "Evet, kalıcı sil", (3) panelde Sil'e iki kez basmak. Onay yoksa motor hiçbir şeye dokunmadan durur (testli).
 - Deneysel: ekran telefonda doğrulanmadı.
 - 63 test geçiyor (6 yeni).

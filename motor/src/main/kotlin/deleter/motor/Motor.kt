@@ -279,18 +279,29 @@ class Motor(
 
     private fun kalan(): Int = gunlukKalan - silinen
 
-    /** Bu türün Instagram ekranı. */
-    private val bizimEkran: EkranTuru = when (tur) {
-        Tur.BEGENI -> EkranTuru.BEGENILER
-        Tur.YORUM -> EkranTuru.YORUMLAR
-        Tur.HIKAYE_YANITI -> EkranTuru.HIKAYE_YANITLARI
-        Tur.DEGERLENDIRME -> EkranTuru.DEGERLENDIRMELER
-        Tur.ETIKET -> EkranTuru.ETIKETLER
-        Tur.CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI
-        Tur.ARAMA -> EkranTuru.SON_ARAMALAR
-        Tur.KAYDEDILEN -> EkranTuru.KAYDEDILENLER
-        Tur.GONDERI_ARSIV, Tur.GONDERI_SIL -> EkranTuru.GONDERILER
-        Tur.TAKIP -> EkranTuru.TAKIP
+    /** Bu türün çalışabileceği ekranlar. */
+    private val kabulEdilen: Set<EkranTuru> = when (tur) {
+        Tur.BEGENI -> setOf(EkranTuru.BEGENILER)
+        Tur.YORUM -> setOf(EkranTuru.YORUMLAR)
+        Tur.HIKAYE_YANITI -> setOf(EkranTuru.HIKAYE_YANITLARI)
+        Tur.DEGERLENDIRME -> setOf(EkranTuru.DEGERLENDIRMELER)
+        Tur.ETIKET -> setOf(EkranTuru.ETIKETLER)
+        Tur.CIKARTMA -> setOf(EkranTuru.CIKARTMA_YANITLARI)
+        Tur.ARAMA -> setOf(EkranTuru.SON_ARAMALAR)
+        Tur.KAYDEDILEN -> setOf(EkranTuru.KAYDEDILENLER)
+        // Reels yalnız arşivlenir; kalıcı silme yalnız Gönderiler ekranında.
+        Tur.GONDERI_ARSIV -> setOf(EkranTuru.GONDERILER, EkranTuru.REELS)
+        Tur.GONDERI_SIL -> setOf(EkranTuru.GONDERILER)
+        Tur.TAKIP -> setOf(EkranTuru.TAKIP)
+    }
+
+    /** İlk partide kabul edilen ekran; sonraki her denetim aynı ekranı ister (iş başka ekrana geçince durur). */
+    private var bizimEkran: EkranTuru? = null
+
+    private fun bizim(t: EkranTuru): Boolean = bizimEkran?.let { it == t } ?: (t in kabulEdilen)
+
+    private fun kilitle(t: EkranTuru) {
+        if (bizimEkran == null && t in kabulEdilen) bizimEkran = t
     }
 
     /**
@@ -299,7 +310,7 @@ class Motor(
      */
     private fun ekranDenetle(e: EkranAnalizi): Adim? {
         val t = EkranTanima.tur(e)
-        if (t == bizimEkran) { bilinmeyenOkuma = 0; return null }
+        if (bizim(t)) { kilitle(t); bilinmeyenOkuma = 0; return null }
         if (t != EkranTuru.BILINMIYOR) return yanlisEkran(t)
         if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
         return yanlisEkran(null)
@@ -307,7 +318,7 @@ class Motor(
 
     /** Ekranda başka bir türün başlığı mı var? (Seçim modunda başlık sayıya dönebilir; o zaman bilinmez.) */
     private fun yabanciEkran(e: EkranAnalizi): EkranTuru? =
-        EkranTanima.tur(e).takeIf { it != bizimEkran && it != EkranTuru.BILINMIYOR }
+        EkranTanima.tur(e).takeIf { !bizim(it) && it != EkranTuru.BILINMIYOR }
 
     private fun yanlisEkran(t: EkranTuru?): Adim.Dur =
         dur(DurmaNedeni.YANLIS_EKRAN, if (t != null) "Açık ekran: ${t.ad}. Hiçbir şeye dokunmadım." else "Ekran tanınmadı. Hiçbir şeye dokunmadım.")
@@ -316,7 +327,7 @@ class Motor(
         if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         // Her parti başında ekran türü denetlenir: dinlenme sırasında başka bir ekrana geçilmiş olabilir.
         val ekran = EkranTanima.tur(e)
-        if (ekran != bizimEkran) {
+        if (!bizim(ekran)) {
             if (ekran != EkranTuru.BILINMIYOR) return yanlisEkran(ekran)
             if (e.secimModu(tur) && e.iptalButonu != null) {
                 // Seçim modunda başlık sayıya dönmüş olabilir: seçimi kapatıp başlığa bak (silmez).
@@ -327,6 +338,7 @@ class Motor(
             if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
             return yanlisEkran(null)
         }
+        kilitle(ekran)
         bilinmeyenOkuma = 0
         ilkKontrol = true
         partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
