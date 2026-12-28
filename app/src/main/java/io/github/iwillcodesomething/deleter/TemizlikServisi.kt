@@ -18,6 +18,10 @@ import deleter.motor.Dikdortgen
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
 import deleter.motor.Motor
+import deleter.motor.PencereBekcisi
+import deleter.motor.PencereBilgisi
+import deleter.motor.PencereSonucu
+import deleter.motor.PencereTuru
 import deleter.motor.Tani
 import deleter.motor.TaniPaketi
 import deleter.motor.UiDugum
@@ -259,6 +263,8 @@ class TemizlikServisi : AccessibilityService() {
         partiBas = System.currentTimeMillis()
         oncekiParti = 0
         oncekiSilinen = 0
+        bekci = PencereBekcisi(INSTAGRAM, packageName)
+        bekleyenAdim = null
         motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
@@ -275,6 +281,9 @@ class TemizlikServisi : AccessibilityService() {
 
     /** Motorun son adımı ekranın baştan okunmasını istedi mi. */
     private var tazeIstendi = true
+    /** Üstteki pencereler belirsiz olduğu için henüz uygulanmamış adım; yeniden okununca yeniden denenir. */
+    private var bekleyenAdim: Adim? = null
+    private var bekci = PencereBekcisi(INSTAGRAM, "")
 
     private fun adimAt() {
         val m = motor ?: return
@@ -285,11 +294,24 @@ class TemizlikServisi : AccessibilityService() {
             if (bekleAsama == Asama.DINLENME) partiBas = basla
             bekleBasi = 0L
         }
+        val bekleyen = bekleyenAdim
+        bekleyenAdim = null
+        val adim: Adim = bekleyen ?: (motorAdimi(m) ?: return)
+        if (bekleyen == null && adim is Adim.Dur) {
+            bitir(adim)
+            return
+        }
+        tazeIstendi = adim is Adim.Bekle && adim.tazeOku
+        adimUygula(m, adim)
+    }
+
+    /** Ekranı okuyup motordan sıradaki adımı alır; ekran okunamazsa durur ve null döner. */
+    private fun motorAdimi(m: Motor): Adim? {
         val kok = goruntu(tazeIstendi)
         profil.ekle(Asama.OKUMA, sonOkumaMs)
         if (kok == null) {
             bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
-            return
+            return null
         }
         val adim = try {
             m.adim(EkranAnalizi(kok, panel.bolge()))
@@ -302,11 +324,10 @@ class TemizlikServisi : AccessibilityService() {
             oncekiParti = m.partiSayisi
             oncekiSilinen = m.silinen
         }
-        if (adim is Adim.Dur) {
-            bitir(adim)
-            return
-        }
-        tazeIstendi = adim is Adim.Bekle && adim.tazeOku
+        return adim
+    }
+
+    private fun adimUygula(m: Motor, adim: Adim) {
         val bekle = adim.sonraBekle.coerceAtLeast(30)
         val metin = buildString {
             if (m.deneme) append("Deneme sürüyor…") else append("Silinen: ${m.silinen} ${m.tur.ad}, parti ${m.partiSayisi}")
@@ -327,24 +348,21 @@ class TemizlikServisi : AccessibilityService() {
                 ana.postDelayed(dongu, bekle)
             }
         }
-        // Gelen arama, bildirim ya da sohbet balonu Instagram'ın üstündeyse dokunuş ona gidebilir.
-        val ortu = ustundekiPencereler()
-        val adim2: Adim = when {
-            ortu.isEmpty() -> adim
-            adim is Adim.Dokun && ortu.any { it.second.contains(adim.x, adim.y) } -> {
-                bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Instagram'ın üstünde başka bir pencere (${ortu.first().first}) vardı; dokunmadan durdum."))
+        // Gelen arama, bildirim ya da sohbet balonu Instagram'ın üstündeyse dokunuş ya da kaydırma ona gidebilir.
+        // Emin olunamıyorsa dokunulmaz: aynı adım kısa süre sonra yeniden denenir, sürerse durulur.
+        val adim2: Adim = when (val k = bekci.denetle(pencereBilgileri(), adim)) {
+            is PencereSonucu.Uygula -> k.adim
+            is PencereSonucu.Dur -> {
+                bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, k.ayrinti))
                 return
             }
-            adim is Adim.Coklu -> {
-                // Üstü örtülü karelere dokunma; motor onları kaçan dokunuş sayıp yeniden dener.
-                val acik = adim.dokunuslar.filter { d -> ortu.none { it.second.contains(d.x, d.y) } }
-                if (acik.isEmpty() && adim.dokunuslar.isNotEmpty()) {
-                    bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Instagram'ın üstünde başka bir pencere (${ortu.first().first}) vardı; dokunmadan durdum."))
-                    return
-                }
-                adim.copy(dokunuslar = acik)
+            is PencereSonucu.Bekle -> {
+                bekleyenAdim = adim
+                tazeIstendi = true
+                val no2 = calismaNo
+                ana.postDelayed({ if (calisiyor && calismaNo == no2) adimAt() }, k.ms)
+                return
             }
-            else -> adim
         }
         when (adim2) {
             is Adim.Coklu -> cokluUygula(adim2, no, devam)
@@ -357,28 +375,26 @@ class TemizlikServisi : AccessibilityService() {
     }
 
     /**
-     * Instagram penceresinin üstünde duran başka uygulamaların ya da sistemin pencereleri (gelen arama
-     * bildirimi, sohbet balonu, klavye...): paket adı ve ekrandaki alanı. Instagram'ın kendi pencereleri
-     * (onay penceresi gibi) ve Deleter'ın paneli sayılmaz.
+     * Ekrandaki pencereler: türü, katmanı, paket adı (içeriği okunamıyorsa null) ve alanı.
+     * Pencereler hiç okunamazsa null (bkz. [PencereBekcisi]).
      */
-    private fun ustundekiPencereler(): List<Pair<String, Rect>> {
-        val ws = try {
-            windows
-        } catch (e: Exception) {
-            return emptyList()
-        }
-        val ig = ws.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName?.toString() == INSTAGRAM }
-        val taban = ig.minOfOrNull { it.layer } ?: return emptyList()
-        val sonuc = ArrayList<Pair<String, Rect>>()
-        for (w in ws) {
-            if (w.layer <= taban || w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
-            val paket = w.root?.packageName?.toString() ?: continue
-            if (paket == INSTAGRAM || paket == packageName) continue
+    private fun pencereBilgileri(): List<PencereBilgisi>? = try {
+        windows.map { w ->
+            val tur = when (w.type) {
+                AccessibilityWindowInfo.TYPE_APPLICATION -> PencereTuru.UYGULAMA
+                AccessibilityWindowInfo.TYPE_SYSTEM -> PencereTuru.SISTEM
+                AccessibilityWindowInfo.TYPE_INPUT_METHOD -> PencereTuru.KLAVYE
+                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY -> PencereTuru.ERISILEBILIRLIK
+                AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER -> PencereTuru.BOLME
+                else -> PencereTuru.DIGER
+            }
+            val paket = try { w.root?.packageName?.toString() } catch (e: Exception) { null }
             val r = Rect()
             w.getBoundsInScreen(r)
-            if (!r.isEmpty) sonuc += paket to r
+            PencereBilgisi(tur, w.layer, paket, Dikdortgen(r.left, r.top, r.right, r.bottom))
         }
-        return sonuc
+    } catch (e: Exception) {
+        null
     }
 
     private fun secimSuresiniIzle(m: Motor) {
@@ -538,6 +554,7 @@ class TemizlikServisi : AccessibilityService() {
     private fun bitir(d: Adim.Dur) {
         val m = motor
         calisiyor = false
+        bekleyenAdim = null
         ana.removeCallbacks(dongu)
         if (bekleBasi > 0) profil.ekle(bekleAsama, System.currentTimeMillis() - bekleBasi)
         bekleBasi = 0L
@@ -662,7 +679,7 @@ class TemizlikServisi : AccessibilityService() {
         }
         val metin = buildString {
             append(raporBasi("Deleter tanı raporu"))
-            append("Son durum: ").append(durumMetni.replace('\n', ' ')).append('\n')
+            append("Son durum: ").append(Tani.paketGizle(durumMetni).replace('\n', ' ')).append('\n')
             append("Dokunuş: ").append(if (kayit.tiklama) "tıklama" else "parmak").append('\n')
             val sp = kayit.sonProfil
             if (sp.isNotEmpty()) append("Son çalışma\n").append(sp).append('\n')
