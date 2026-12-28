@@ -16,6 +16,8 @@ object Metin {
         for (c in s) {
             when (c) {
                 'İ', 'I', 'ı' -> sb.append('i')
+                // Kesme işaretleri tek biçime: Instagram "Couldn’t" (U+2019) da yazabilir.
+                '\u2019', '\u2018', '\u02BC', '\u2032', '\u00B4', '`' -> sb.append('\'')
                 '̇' -> Unit
                 ' ' -> sb.append(' ')
                 else -> sb.append(c.lowercaseChar())
