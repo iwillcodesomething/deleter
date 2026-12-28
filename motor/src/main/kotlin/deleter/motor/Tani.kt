@@ -6,6 +6,9 @@ package deleter.motor
  * yalnızca bilinen arayüz yazıları (Seç, Sil, Beğeniler...) ve görünüm kimlikleri açık kalır.
  */
 object Tani {
+    /** Eski kayıtlarda kalmış olabilecek paket adlarını gizler. (Şimdilik değiştirmez.) */
+    fun paketGizle(metin: String): String = metin
+
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
         // Yalnızca tam eşleşme (sayı ve noktalama dışında): "Sil bunu Mehmet" gibi bilinen bir kelimeyle
