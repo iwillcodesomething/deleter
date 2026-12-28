@@ -19,13 +19,14 @@
 - 72 test geçiyor (4 yeni).
 
 ## 2026-12-22 — V2.3 Ekranlara kendiliğinden gitme (dal `claude/v2-3-gezinme`)
+- Git'in dokunuşları da üstteki pencere denetiminden geçer (28 Aralık): Instagram'ın üstünde başka bir uygulama ya da okunamayan bir pencere varsa dokunulmaz, kısa süre yeniden okunur, sürerse durulur; bekletilen adım ancak ekran değişmediyse uygulanır. Git sırasında işlem engeli görülürse 24 saat beklemesi başlar ve Sil o süre kapalı kalır.
 - Panelde **Git**: Instagram'ın herhangi bir ekranından, Deleter'da seçilen hedefe gider (Beğeniler, Yorumlar, Hikâye yanıtları, Değerlendirmeler, Çıkartma yanıtları, Etiketler, Son aramalar, Gönderiler, Reels, Kaydedilenler > Tüm gönderiler).
 - Her okumada yolun en ileri görünen adımına basar (Profil > Seçenekler > Hareketlerin > ...), yolun ortasından devam eder. Yalnızca yol üzerindeki gezinme yazılarına dokunur; bir yazı üç kez açılmazsa ya da yolun hiçbir adımı ekranda yoksa durur. Takip edilenler elle açılır.
 - 68 test geçiyor (5 yeni; Türkçe ve İngilizce menü ağacıyla).
 - **Doğrulanmadı:** menü yazıları (Seçenekler düğmesinin açıklaması, Fotoğraflar ve videolar) telefonda.
 
 ## 2026-12-22 — V2.2 Gönderiler: önce arşiv (dal `claude/v2-2-arsiv`)
-- Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir.
+- Gönderiler / Reels ekranında (Hareketlerin > Fotoğraflar ve videolar) seçilenler **arşivlenir** ("Arşivle"): geri alınabilir. Reels ekranında yalnız arşivleme açıktır; kalıcı silme yalnız Gönderiler ekranında yapılır, Reels'te açıksa dokunmadan durulur (28 Aralık). Bir iş hangi ekranda başladıysa o ekranda sürer: Gönderiler'de başlayan iş Reels'e, Kaydedilenler'de başlayan iş başka bir ekrana geçilince durur. Kaydedilenler'in "Tüm gönderiler" ekranı da Kaydedilenler sayılır.
 - Kalıcı silme ayrı bir tür; varsayılan kapalı. Açmak için: (1) Deleter'da "Gönderileri kalıcı silmeye izin ver" kutusu, (2) açılan onay penceresinde "Evet, kalıcı sil", (3) panelde Sil'e iki kez basmak. Onay yoksa motor hiçbir şeye dokunmadan durur (testli).
 - Deneysel: ekran telefonda doğrulanmadı.
 - 63 test geçiyor (6 yeni).

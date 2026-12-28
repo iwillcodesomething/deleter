@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import deleter.motor.Adim
+import deleter.motor.AdimKapisi
 import deleter.motor.Asama
 import deleter.motor.BekleyenAdim
 import deleter.motor.Dikdortgen
@@ -314,6 +315,8 @@ class TemizlikServisi : AccessibilityService() {
     // ---- V2.3: hedef ekrana kendiliğinden gitme ----
 
     private var gezgin: Gezgin? = null
+    /** Git'in dokunuşları da üstteki pencerelere bakılarak yapılır (belirsizlikte dokunulmaz). */
+    private var gezginKapisi = AdimKapisi(INSTAGRAM, "")
 
     /** Ayarlardaki hedef ekrana gider; yalnızca gezinme yazılarına dokunur, hiçbir şey silmez. */
     fun git() {
@@ -326,6 +329,7 @@ class TemizlikServisi : AccessibilityService() {
         }
         calismaNo++
         gezgin = g
+        gezginKapisi = AdimKapisi(INSTAGRAM, packageName)
         calisiyor = true
         mesaj("${kayit.hedef.ad} ekranına gidiyorum. Durdurmak için kırmızı düğmeye bas.")
         panel.yenile()
@@ -338,7 +342,7 @@ class TemizlikServisi : AccessibilityService() {
             gezginBitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
             return
         }
-        val a = g.adim(EkranAnalizi(kok, panel.bolge()))
+        val a = gezginKapisi.adim(kok, pencereBilgileri()) { g.adim(EkranAnalizi(kok, panel.bolge())) }
         when (a) {
             is Adim.Dur -> gezginBitir(a)
             else -> {
@@ -352,6 +356,8 @@ class TemizlikServisi : AccessibilityService() {
         gezgin = null
         calisiyor = false
         ana.removeCallbacks(dongu)
+        // Git sırasında işlem engeli görülürse de 24 saat beklemesi başlar (Sil o süre kapalı).
+        if (d.neden == DurmaNedeni.ENGEL) kayit.yaz(kayit.ilerleme().durdu(d.neden, System.currentTimeMillis()))
         mesaj(buildString {
             append(d.neden.mesaj)
             if (d.ayrinti.isNotBlank()) append('\n').append(d.ayrinti)
@@ -682,7 +688,7 @@ class TemizlikServisi : AccessibilityService() {
         // Kareler tıklamayla seçilmiyorsa bir dahaki sefer doğrudan parmakla başla.
         if (m != null && (m.secilen > 0 || m.silinen > 0)) kayit.tiklama = m.tiklamaModu
         var i = kayit.ilerleme()
-        if (d.neden == DurmaNedeni.ENGEL) i = i.copy(sonEngel = System.currentTimeMillis())
+        i = i.durdu(d.neden, System.currentTimeMillis())
         if (kayit.hatirlat && m != null && !m.deneme) {
             Hatirlatma.zaman(d.neden, System.currentTimeMillis(), i.sonEngel)?.let { z ->
                 HatirlatmaAlici.kur(this, z, Hatirlatma.metin(d.neden))
