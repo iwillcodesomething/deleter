@@ -18,7 +18,7 @@ enum class EkranTuru(val ad: String, basliklar: List<String>) {
     GONDERILER("Gönderiler", listOf("Posts", "Gönderiler", "Gönderilerin")),
     REELS("Reels", listOf("Reels")),
     HIKAYELER("Hikâyeler", listOf("Stories", "Hikayeler", "Hikâyeler", "Story archive", "Hikaye arşivi")),
-    KAYDEDILENLER("Kaydedilenler", listOf("Saved", "Kaydedilenler", "Kaydedilen")),
+    KAYDEDILENLER("Kaydedilenler", listOf("Saved", "Kaydedilenler", "Kaydedilen", "All posts", "Tüm gönderiler")),
     TAKIP("Takip edilenler", listOf("Following", "Takip edilenler", "Takip ettiklerin")),
     BILINMIYOR("Bilinmiyor", emptyList());
 
