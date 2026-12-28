@@ -17,6 +17,7 @@ import deleter.motor.AdimKapisi
 import deleter.motor.Asama
 import deleter.motor.BekleyenAdim
 import deleter.motor.Dikdortgen
+import deleter.motor.DurmaKarari
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
 import deleter.motor.Gezgin
@@ -267,9 +268,17 @@ class TemizlikServisi : AccessibilityService() {
             mesaj("Instagram ekranı okunamadı.")
             return
         }
-        val bulunan = EkranAnalizi(kok, panel.bolge()).turTahmini()
+        val ekran = EkranAnalizi(kok, panel.bolge())
+        val bulunan = ekran.turTahmini()
         if (bulunan == null) {
-            mesaj(DurmaNedeni.YANLIS_EKRAN.mesaj)
+            // Başlık görünmüyor olabilir çünkü önde Instagram'ın işlem engeli penceresi var: o zaman engeli kaydet.
+            val d = DurmaKarari.son(Adim.Dur(DurmaNedeni.YANLIS_EKRAN), ekran)
+            if (d.neden == DurmaNedeni.ENGEL) {
+                kayit.yaz(ilerleme.copy(sonEngel = System.currentTimeMillis()))
+                mesaj(d.neden.mesaj)
+            } else {
+                mesaj(DurmaNedeni.YANLIS_EKRAN.mesaj)
+            }
             return
         }
         // Gönderiler ekranında varsayılan arşivlemek; kalıcı silme yalnızca kullanıcı ayrıca onayladıysa.
@@ -352,7 +361,9 @@ class TemizlikServisi : AccessibilityService() {
         }
     }
 
-    private fun gezginBitir(d: Adim.Dur) {
+    private fun gezginBitir(d0: Adim.Dur) {
+        // Durma anında ekranda işlem engeli varsa neden ENGEL olur (bkz. bitir).
+        val d = DurmaKarari.son(d0, durmaEkrani())
         gezgin = null
         calisiyor = false
         ana.removeCallbacks(dongu)
@@ -662,7 +673,19 @@ class TemizlikServisi : AccessibilityService() {
         )
     }
 
-    private fun bitir(d: Adim.Dur) {
+    /**
+     * Durma anında Instagram ekranını yalnızca okur (dokunmaz). Okunamazsa ya da servis kapanırken bir hata
+     * olursa null döner; o zaman durma nedeni değişmez.
+     */
+    private fun durmaEkrani(): EkranAnalizi? = try {
+        goruntu(true)?.let { EkranAnalizi(it, if (::panel.isInitialized) panel.bolge() else null) }
+    } catch (t: Throwable) {
+        null
+    }
+
+    private fun bitir(d0: Adim.Dur) {
+        // Durma anında ekranda işlem engeli varsa neden ENGEL olur ve 24 saat beklemesi başlar.
+        val d = DurmaKarari.son(d0, durmaEkrani())
         val m = motor
         calisiyor = false
         bekleyenAdim = null
