@@ -60,4 +60,21 @@ class GezginKapiTest {
         val j = Ilerleme().durdu(DurmaNedeni.EKRANDAN_CIKILDI, 1_000_000L)
         assertTrue(!j.engelBekleniyor(1_000_000L + 60_000L))
     }
+
+    @Test
+    fun `git beklerken engel penceresi acilirsa neden ENGEL`() {
+        val g = Gezgin(EkranTuru.HAREKETLERIN)
+        val kapi = AdimKapisi(ig, ben)
+        val okunamayan = PencereBilgisi(PencereTuru.UYGULAMA, 5, null, tam)
+        assertIs<Adim.Bekle>(kapi.adim(anaEkran(), listOf(instagram, okunamayan)) { g.adim(EkranAnalizi(anaEkran())) })
+        val engelli = UiDugum(0, cocuklar = listOf(
+            UiDugum(1, "android.widget.FrameLayout", sinir = Dikdortgen(100, 900, 980, 1700), cocuklar = listOf(
+                UiDugum(2, "android.widget.TextView", metin = "Daha Sonra Tekrar Dene", sinir = Dikdortgen(120, 950, 960, 1050)),
+                UiDugum(3, "android.widget.Button", metin = "Tamam", tiklanabilir = true, sinir = Dikdortgen(120, 1400, 960, 1550)),
+            )),
+        ))
+        val a = kapi.adim(engelli, listOf(instagram)) { error("yeni adım üretilmemeli") }
+        assertIs<Adim.Dur>(a, "$a")
+        assertEquals(DurmaNedeni.ENGEL, a.neden)
+    }
 }
