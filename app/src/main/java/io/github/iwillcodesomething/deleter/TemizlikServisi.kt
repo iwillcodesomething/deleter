@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import deleter.motor.Adim
 import deleter.motor.Asama
+import deleter.motor.BekleyenAdim
 import deleter.motor.Dikdortgen
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
@@ -265,6 +266,7 @@ class TemizlikServisi : AccessibilityService() {
         oncekiSilinen = 0
         bekci = PencereBekcisi(INSTAGRAM, packageName)
         bekleyenAdim = null
+        bekleyenKok = null
         motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
@@ -283,6 +285,10 @@ class TemizlikServisi : AccessibilityService() {
     private var tazeIstendi = true
     /** Üstteki pencereler belirsiz olduğu için henüz uygulanmamış adım; yeniden okununca yeniden denenir. */
     private var bekleyenAdim: Adim? = null
+    /** Bekletilen adımın üretildiği ekran; adım uygulanmadan önce taze okunan ekranla karşılaştırılır. */
+    private var bekleyenKok: UiDugum? = null
+    /** Motorun son okuduğu ekran. */
+    private var sonKok: UiDugum? = null
     private var bekci = PencereBekcisi(INSTAGRAM, "")
 
     private fun adimAt() {
@@ -295,13 +301,29 @@ class TemizlikServisi : AccessibilityService() {
             bekleBasi = 0L
         }
         val bekleyen = bekleyenAdim
+        val eskiKok = bekleyenKok
         bekleyenAdim = null
-        val adim: Adim = bekleyen ?: (motorAdimi(m) ?: return)
-        if (bekleyen == null && adim is Adim.Dur) {
-            bitir(adim)
-            return
+        bekleyenKok = null
+        val adim: Adim = if (bekleyen != null && eskiKok != null) {
+            // Motor yeniden çağrılmaz; Instagram ekranı taze okunur, adım ancak ekran hiç değişmediyse uygulanır.
+            val kok = goruntu(true)
+            profil.ekle(Asama.OKUMA, sonOkumaMs)
+            val taze = kok?.let { BekleyenAdim.yenile(eskiKok, it, bekleyen) }
+            if (taze == null) {
+                bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI, "Beklerken Instagram ekranı değişti; dokunmadan durdum."))
+                return
+            }
+            sonKok = kok
+            taze
+        } else {
+            val a = motorAdimi(m) ?: return
+            if (a is Adim.Dur) {
+                bitir(a)
+                return
+            }
+            tazeIstendi = a is Adim.Bekle && a.tazeOku
+            a
         }
-        tazeIstendi = adim is Adim.Bekle && adim.tazeOku
         adimUygula(m, adim)
     }
 
@@ -313,6 +335,7 @@ class TemizlikServisi : AccessibilityService() {
             bitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
             return null
         }
+        sonKok = kok
         val adim = try {
             m.adim(EkranAnalizi(kok, panel.bolge()))
         } catch (t: Throwable) {
@@ -358,7 +381,7 @@ class TemizlikServisi : AccessibilityService() {
             }
             is PencereSonucu.Bekle -> {
                 bekleyenAdim = adim
-                tazeIstendi = true
+                bekleyenKok = sonKok
                 val no2 = calismaNo
                 ana.postDelayed({ if (calisiyor && calismaNo == no2) adimAt() }, k.ms)
                 return
@@ -555,6 +578,7 @@ class TemizlikServisi : AccessibilityService() {
         val m = motor
         calisiyor = false
         bekleyenAdim = null
+        bekleyenKok = null
         ana.removeCallbacks(dongu)
         if (bekleBasi > 0) profil.ekle(bekleAsama, System.currentTimeMillis() - bekleBasi)
         bekleBasi = 0L
