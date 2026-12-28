@@ -109,3 +109,9 @@ class PencereBekcisi(private val instagram: String, private val kendi: String) {
         }
     }
 }
+
+/** Pencereler yüzünden bekletilmiş bir adımın, beklemeden sonra hâlâ uygulanabilir olup olmadığı. */
+object BekleyenAdim {
+    /** (Şimdilik uygulamadaki eski davranış: adım olduğu gibi uygulanır.) */
+    fun yenile(eski: UiDugum, yeni: UiDugum, adim: Adim): Adim? = adim
+}
