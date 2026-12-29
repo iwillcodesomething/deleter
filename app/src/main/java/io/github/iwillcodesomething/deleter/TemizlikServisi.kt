@@ -26,6 +26,7 @@ import deleter.motor.PencereSonucu
 import deleter.motor.PencereTuru
 import deleter.motor.Tani
 import deleter.motor.TaniPaketi
+import deleter.motor.Tur
 import deleter.motor.UiDugum
 import deleter.motor.ZamanProfili
 import java.io.File
@@ -244,8 +245,8 @@ class TemizlikServisi : AccessibilityService() {
             return
         }
         val ekran = EkranAnalizi(kok, panel.bolge())
-        val tur = ekran.turTahmini()
-        if (tur == null) {
+        val bulunan = ekran.turTahmini()
+        if (bulunan == null) {
             // Başlık görünmüyor olabilir çünkü önde Instagram'ın işlem engeli penceresi var: o zaman engeli kaydet.
             val d = DurmaKarari.son(Adim.Dur(DurmaNedeni.YANLIS_EKRAN), ekran)
             if (d.neden == DurmaNedeni.ENGEL) {
@@ -256,6 +257,8 @@ class TemizlikServisi : AccessibilityService() {
             }
             return
         }
+        // Gönderiler ekranında varsayılan arşivlemek; kalıcı silme yalnızca kullanıcı ayrıca onayladıysa.
+        val tur = if (bulunan == Tur.GONDERI_ARSIV && kayit.kaliciSilme) Tur.GONDERI_SIL else bulunan
         if (!deneme && !tur.dogrulandi && !kayit.deneysel) {
             mesaj("${tur.trBaslik} ekranı telefonda henüz doğrulanmadı. Dene güvenle çalışır; silmek için Deleter uygulamasında \"Deneysel türlerde silmeye izin ver\"i aç.")
             return
@@ -276,7 +279,7 @@ class TemizlikServisi : AccessibilityService() {
         bekci = PencereBekcisi(INSTAGRAM, packageName)
         bekleyenAdim = null
         bekleyenKok = null
-        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama) { adet ->
+        motor = Motor(tur, deneme, hiz, kalan, partiBoyutu = kayit.parti, tiklamaIlk = kayit.tiklama, kaliciOnay = kayit.kaliciSilme) { adet ->
             kayit.yaz(kayit.ilerleme().ekle(tur, adet, Kayit.bugun()))
         }
         calisiyor = true
