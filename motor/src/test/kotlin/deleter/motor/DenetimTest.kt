@@ -205,7 +205,8 @@ class DenetimTest {
             if (s.baslikYerine != null && a is Adim.Dokun) sonraDokunus++
             s.uygula(a)
         }
-        assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, d?.ayrinti)
+        // V4.4'ten beri liste kapanınca satirEkranDisi de dokunmadan durur.
+        assertTrue(d?.neden == DurmaNedeni.YANLIS_EKRAN || d?.neden == DurmaNedeni.EKRANDAN_CIKILDI, "${d?.neden} ${d?.ayrinti}")
         assertEquals(2, s.cikilan)
         assertEquals(0, sonraDokunus)
     }

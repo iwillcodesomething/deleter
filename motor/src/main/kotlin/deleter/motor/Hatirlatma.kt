@@ -27,6 +27,18 @@ object Hatirlatma {
         else -> null
     }
 
+    enum class Acilis { YOK, YENIDEN_KUR, SIMDI_GOSTER }
+
+    /**
+     * Telefon yeniden başlayınca kurulu alarmlar silinir. Saklanan hatırlatma zamanına göre ne yapılacağı:
+     * zamanı gelmediyse yeniden kurulur, kapalıyken geçtiyse bildirim hemen gösterilir.
+     */
+    fun acilista(acik: Boolean, saklanan: Long, simdi: Long): Acilis = when {
+        !acik || saklanan <= 0 -> Acilis.YOK
+        saklanan > simdi -> Acilis.YENIDEN_KUR
+        else -> Acilis.SIMDI_GOSTER
+    }
+
     fun metin(neden: DurmaNedeni): String = when (neden) {
         DurmaNedeni.ENGEL -> "İşlem engelinden bu yana 24 saat geçti. İstersen Deleter'ı Instagram'da yeniden başlatabilirsin."
         else -> "Bugünkü sınır yenilendi. İstersen Deleter'ı Instagram'da yeniden başlatabilirsin."

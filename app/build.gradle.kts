@@ -59,6 +59,8 @@ android {
     lint {
         checkReleaseBuilds = false
         abortOnError = false
+        // CI'daki "Lint" adımı bulguları günlüğe yazar (bkz. .github/workflows/android.yml).
+        textReport = true
     }
 }
 
