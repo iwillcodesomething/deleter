@@ -112,6 +112,32 @@ class DenetimTest {
         }
     }
 
+    @Test
+    fun `gec gelen takibi birak onayi da onaylanir`() {
+        val s = SahteTakip(toplam = 6, gizliHer = 1, onayGecikmesi = 1)
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(6))
+        var d: Adim.Dur? = null
+        for (i in 0 until 20_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+        assertEquals(DurmaNedeni.LISTE_BOS, d?.neden, d?.ayrinti)
+        assertEquals(6, s.cikilan)
+        assertEquals(null, s.onayIcin, "onay penceresi açık bırakılmamalı")
+    }
+
+    @Test
+    fun `takipten cikma dokunusu dogrulamadan once sayilir`() {
+        val s = SahteTakip(toplam = 6, gizliHer = 0)
+        var kayit = 0
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(7)) { kayit += it }
+        // İlk satırın düğmesine dokunulana kadar çalıştır, sonra Durdur.
+        for (i in 0 until 1_000) {
+            val a = m.adim(s.goruntu())
+            if (a is Adim.Dur) fail("erken durdu: ${a.neden}")
+            s.uygula(a)
+            if (s.cikilan > 0) break
+        }
+        assertEquals(s.cikilan, kayit, "Instagram'da çıkılan takip bugünkü sayıya yazılmalı")
+    }
+
     /** Denetim rutini (26 Aralık akşam): ekran türü yalnızca ilk partide denetleniyordu. */
     @Test
     fun `partiler arasinda baska ekrana gecilirse hicbir seye dokunmadan durur`() {
@@ -164,5 +190,23 @@ class DenetimTest {
         assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, d?.ayrinti)
         assertEquals(9, s.adet)
         assertEquals(0, s.dokunus)
+    }
+
+    @Test
+    fun `takipten cikma baska ekranda dokunmaz`() {
+        val s = SahteTakip(toplam = 10, gizliHer = 0)
+        val m = Motor(Tur.TAKIP, deneme = false, hiz = hizli, gunlukKalan = 50, rastgele = Random(11))
+        var d: Adim.Dur? = null
+        var sonraDokunus = 0
+        for (i in 0 until 20_000) {
+            if (s.cikilan == 2 && s.baslikYerine == null) s.baslikYerine = "Kaydedilenler"
+            val a = m.adim(s.goruntu())
+            if (a is Adim.Dur) { d = a; break }
+            if (s.baslikYerine != null && a is Adim.Dokun) sonraDokunus++
+            s.uygula(a)
+        }
+        assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, d?.ayrinti)
+        assertEquals(2, s.cikilan)
+        assertEquals(0, sonraDokunus)
     }
 }

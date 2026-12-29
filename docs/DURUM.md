@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V2.1 Kaydedilenler ve takipten çıkma (dal `claude/v2-1-kaydedilen-takip`)
+- **Kaydedilenler:** seç > "Kaydedilenlerden kaldır" > onayla (Profil > ☰ > Kaydedilenler > Tüm gönderiler).
+- **Takip edilenler:** seçim yok; satırdaki "Takiptesin"e tek tek basılır, onay penceresi çıkarsa "Takibi bırak" ile onaylanır, düğme "Takip et"e dönünce sayılır. Her hesaptan sonra dinlenme (Temkinli 6–12 sn), ayrı günlük sınır (Temkinli 50, Normal 100, Hızlı 150). Üç hesapta art arda onaylanmazsa durur.
+- İkisi de deneysel: Dene hiçbir şeye dokunmaz; Sil yalnızca "Deneysel türlerde silmeye izin ver" açıksa.
+- 57 test geçiyor (6 yeni).
+
 ## 2026-12-22 — V2.0 Etkileşimler (dal `claude/v2-0-etkilesimler`)
 - Yeni türler: hikâye yanıtları, değerlendirmeler, etiketler (eylem "Etiketleri kaldır"), çıkartma yanıtları — aynı seç > sil > onayla akışıyla; son aramalar — tek "Tümünü temizle" düğmesi ve onayla.
 - Bu ekranlar telefonda doğrulanmadı: **deneysel**. Dene her zaman çalışır ve hiçbir şey silmez; Sil yalnızca Deleter'da "Deneysel türlerde silmeye izin ver" açıksa (varsayılan kapalı).

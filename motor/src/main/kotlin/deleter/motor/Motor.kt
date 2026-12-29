@@ -51,7 +51,7 @@ data class DenemeRaporu(
     val eylemEtkin: Boolean = false,
     val eylemSayisi: Int? = null,
 ) {
-    fun ozet(tur: Tur): String = if (tur.tumunuTemizle) temizleOzeti(tur) else buildString {
+    fun ozet(tur: Tur): String = if (tur.tumunuTemizle || tur.satirEylemi) temizleOzeti(tur) else buildString {
         append(if (secButonuBulundu) "✓ Seç düğmesi" else "✗ Seç düğmesi yok")
         append(if (secimModuAcildi) "\n✓ Seçim modu açıldı" else "\n✗ Seçim modu açılmadı")
         append("\n• İlk ekranda $ekrandakiOge öğe vardı, $dokunulan öğe seçildi")
@@ -68,7 +68,13 @@ data class DenemeRaporu(
         }
     }
 
-    private fun temizleOzeti(tur: Tur): String = buildString {
+    private fun satirOzeti(tur: Tur): String = buildString {
+        append("• Ekranda $ekrandakiOge \"${tur.trEylem}\" düğmesi görünüyor")
+        if (eylemButonuBulundu) append("\nGerçek modda hesaplardan tek tek, aralarında bekleyerek takipten çıkılırdı.")
+        else append("\n✗ \"${tur.trEylem}\" düğmesi bulunamadı")
+    }
+
+    private fun temizleOzeti(tur: Tur): String = if (tur.satirEylemi) satirOzeti(tur) else buildString {
         append("• Listede $ekrandakiOge öğe görünüyor")
         if (eylemButonuBulundu) {
             append(if (eylemEtkin) "\n✓ \"${tur.trEylem}\" düğmesi bulundu" else "\n✗ \"${tur.trEylem}\" düğmesi pasif")
@@ -240,6 +246,7 @@ class Motor(
         // Dinlenme ya da hata sonrası bekleme sürüyor: yalnızca oku (engel yukarıda denetlendi), hiçbir şeye dokunma.
         if (beklemeKalan > 0) return beklemeParcasi()
         if (tur.tumunuTemizle) return temizle(e)
+        if (tur.satirEylemi) return satir(e)
         if (e.hataVar && faz != Faz.SILINIYOR) {
             hataSayac++
             if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
@@ -263,15 +270,26 @@ class Motor(
 
     private fun kalan(): Int = gunlukKalan - silinen
 
-    /** Bu türün Instagram ekranı. */
-    private val bizimEkran: EkranTuru = when (tur) {
-        Tur.BEGENI -> EkranTuru.BEGENILER
-        Tur.YORUM -> EkranTuru.YORUMLAR
-        Tur.HIKAYE_YANITI -> EkranTuru.HIKAYE_YANITLARI
-        Tur.DEGERLENDIRME -> EkranTuru.DEGERLENDIRMELER
-        Tur.ETIKET -> EkranTuru.ETIKETLER
-        Tur.CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI
-        Tur.ARAMA -> EkranTuru.SON_ARAMALAR
+    /** Bu türün çalışabileceği ekranlar. */
+    private val kabulEdilen: Set<EkranTuru> = when (tur) {
+        Tur.BEGENI -> setOf(EkranTuru.BEGENILER)
+        Tur.YORUM -> setOf(EkranTuru.YORUMLAR)
+        Tur.HIKAYE_YANITI -> setOf(EkranTuru.HIKAYE_YANITLARI)
+        Tur.DEGERLENDIRME -> setOf(EkranTuru.DEGERLENDIRMELER)
+        Tur.ETIKET -> setOf(EkranTuru.ETIKETLER)
+        Tur.CIKARTMA -> setOf(EkranTuru.CIKARTMA_YANITLARI)
+        Tur.ARAMA -> setOf(EkranTuru.SON_ARAMALAR)
+        Tur.KAYDEDILEN -> setOf(EkranTuru.KAYDEDILENLER)
+        Tur.TAKIP -> setOf(EkranTuru.TAKIP)
+    }
+
+    /** İlk partide kabul edilen ekran; sonraki her denetim aynı ekranı ister (iş başka ekrana geçince durur). */
+    private var bizimEkran: EkranTuru? = null
+
+    private fun bizim(t: EkranTuru): Boolean = bizimEkran?.let { it == t } ?: (t in kabulEdilen)
+
+    private fun kilitle(t: EkranTuru) {
+        if (bizimEkran == null && t in kabulEdilen) bizimEkran = t
     }
 
     /**
@@ -280,7 +298,7 @@ class Motor(
      */
     private fun ekranDenetle(e: EkranAnalizi): Adim? {
         val t = EkranTanima.tur(e)
-        if (t == bizimEkran) { bilinmeyenOkuma = 0; return null }
+        if (bizim(t)) { kilitle(t); bilinmeyenOkuma = 0; return null }
         if (t != EkranTuru.BILINMIYOR) return yanlisEkran(t)
         if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
         return yanlisEkran(null)
@@ -288,7 +306,7 @@ class Motor(
 
     /** Ekranda başka bir türün başlığı mı var? (Seçim modunda başlık sayıya dönebilir; o zaman bilinmez.) */
     private fun yabanciEkran(e: EkranAnalizi): EkranTuru? =
-        EkranTanima.tur(e).takeIf { it != bizimEkran && it != EkranTuru.BILINMIYOR }
+        EkranTanima.tur(e).takeIf { !bizim(it) && it != EkranTuru.BILINMIYOR }
 
     private fun yanlisEkran(t: EkranTuru?): Adim.Dur =
         dur(DurmaNedeni.YANLIS_EKRAN, if (t != null) "Açık ekran: ${t.ad}. Hiçbir şeye dokunmadım." else "Ekran tanınmadı. Hiçbir şeye dokunmadım.")
@@ -297,7 +315,7 @@ class Motor(
         if (!deneme && kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
         // Her parti başında ekran türü denetlenir: dinlenme sırasında başka bir ekrana geçilmiş olabilir.
         val ekran = EkranTanima.tur(e)
-        if (ekran != bizimEkran) {
+        if (!bizim(ekran)) {
             if (ekran != EkranTuru.BILINMIYOR) return yanlisEkran(ekran)
             if (e.secimModu(tur) && e.iptalButonu != null) {
                 // Seçim modunda başlık sayıya dönmüş olabilir: seçimi kapatıp başlığa bak (silmez).
@@ -308,6 +326,7 @@ class Motor(
             if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
             return yanlisEkran(null)
         }
+        kilitle(ekran)
         bilinmeyenOkuma = 0
         ilkKontrol = true
         partiHedef = if (deneme) minOf(DENEME_HEDEF, partiBoyutu) else minOf(partiBoyutu, kalan())
@@ -637,6 +656,117 @@ class Motor(
             return uzunBekle(SON_IZLEME_MS, hata = false)
         }
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
+        return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
+    }
+
+    // ---- Satır eylemli ekranlar (takipten çıkma) ----
+
+    private var satirAsama = 0
+    private var satirHedef: Dikdortgen? = null
+    private val denenenSatirlar = HashSet<String>()
+    private var ardArdaBasarisiz = 0
+
+    private fun satirAnahtari(e: EkranAnalizi, b: UiDugum): String {
+        val satir = e.ogeler().firstOrNull { it.sinir.icerir(b.sinir.ortaX, b.sinir.ortaY) }
+        val ad = satir?.hepsi()?.mapNotNull { it.metin?.takeIf { m -> m.isNotBlank() && !Etiketler.eslesir(m, tur.eylem + Etiketler.TAKIP_ET) } }?.firstOrNull()
+        return ad?.let { "a:$it" } ?: "b:${b.sinir.anahtar()}"
+    }
+
+    /**
+     * Her satırdaki "Takiptesin" düğmesine tek tek basılır; onay penceresi çıkarsa "Takibi bırak" ile
+     * onaylanır; düğme "Takip et"e dönünce sayılır. Her hesaptan sonra dinlenilir; günlük sınır ayrıdır.
+     * Denemede yalnızca düğmeler sayılır, hiçbir şeye dokunulmaz.
+     */
+    /** Bu satırın onay penceresine basıldı mı (geç gelen pencere bir kez onaylanır). */
+    private var satirOnaylandi = false
+
+    private fun satir(e: EkranAnalizi): Adim {
+        if (e.hataVar) return dur(DurmaNedeni.HATA_TEKRAR)
+        when (satirAsama) {
+            0 -> {
+                if (!ilkKontrol) {
+                    if (e.turTahmini() != tur) return dur(DurmaNedeni.YANLIS_EKRAN)
+                    ilkKontrol = true
+                }
+                val dugmeler = e.listedeBul(tur.eylem).filter { e.dokunmaNoktasi(it) != null }
+                if (deneme) {
+                    rapor = rapor.copy(ekrandakiOge = dugmeler.size, eylemButonuBulundu = dugmeler.isNotEmpty(), eylemEtkin = dugmeler.isNotEmpty())
+                    return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+                }
+                if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+                // Her satırdan önce: dinlenme sırasında başka bir ekrana (ör. bir hesap sayfası) geçilmiş olabilir.
+                ekranDenetle(e)?.let { return it }
+                val hedef = dugmeler.firstOrNull { satirAnahtari(e, it) !in denenenSatirlar }
+                val l = e.liste
+                if (hedef == null) {
+                    if (l != null && e.ogeler().isNotEmpty() && bosKaydirma < 3 && kaydirma < KAYDIRMA_SINIRI) {
+                        kaydirma++
+                        bosKaydirma++
+                        return Adim.Kaydir(l.no, l.sinir, u(400))
+                    }
+                    return dur(DurmaNedeni.LISTE_BOS)
+                }
+                bosKaydirma = 0
+                denenenSatirlar += satirAnahtari(e, hedef)
+                satirHedef = hedef.sinir
+                satirAsama = 1
+                satirOnaylandi = false
+                bekleme = 0
+                // Herkese açık hesapta bu dokunuş tek başına takipten çıkarır: doğrulamayı beklemeden say ki
+                // Durdur ya da ekranın kapanması günlük takip sınırını eksik bırakmasın.
+                silinen++
+                partiSilindi(1)
+                val (x, y) = e.dokunmaNoktasi(hedef)!!
+                return Adim.Dokun(e.tiklanabilirAta(hedef).no, x, y, tikla = false, sonraBekle = u(400))
+            }
+            1 -> {
+                yabanciEkran(e)?.let { return yanlisEkran(it) }
+                // Onay penceresi (listenin dışında "Takibi bırak") varsa onayla.
+                val onay = e.bul(Etiketler.TAKIBI_BIRAK).lastOrNull()
+                if (onay != null) {
+                    satirAsama = 2
+                    satirOnaylandi = true
+                    bekleme = 0
+                    return dokun(e, onay, u(500))
+                }
+                satirAsama = 2
+                return satirDogrula(e)
+            }
+            else -> return satirDogrula(e)
+        }
+    }
+
+    private fun satirDogrula(e: EkranAnalizi): Adim {
+        val s = satirHedef
+        val hala = s != null && e.listedeBul(tur.eylem).any { it.sinir == s }
+        val onaylar = e.bul(Etiketler.TAKIBI_BIRAK)
+        val onayAcik = onaylar.isNotEmpty()
+        if (onayAcik && !satirOnaylandi) {
+            // Gizli hesabın onay penceresi geç geldi: bu satır için bir kez onayla.
+            satirOnaylandi = true
+            bekleme = 0
+            return dokun(e, onaylar.last(), u(500))
+        }
+        if (hala || onayAcik) {
+            bekleme++
+            if (bekleme < 10) return Adim.Bekle(u(250), tazeOku = bekleme >= 2)
+            // Olmadı: bu satırı atla, art arda üç kez olursa dur.
+            ardArdaBasarisiz++
+            uyum.kacanDokunus()
+            satirAsama = 0
+            bekleme = 0
+            if (ardArdaBasarisiz >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Takipten çıkma üç kez onaylanmadı.")
+            // Açık kalan onay penceresini kapatmadan sonraki satıra dokunma.
+            if (onayAcik) return e.iptalButonu?.let { dokun(e, it, u(500)) } ?: Adim.Geri(u(500))
+            return Adim.Bekle(u(500))
+        }
+        ardArdaBasarisiz = 0
+        partiSayisi++
+        satirAsama = 0
+        bekleme = 0
+        // Sınır doldu: son takipten çıkmanın ardından gelen engeli görmek için kısa süre yalnızca okuyarak izle.
+        if (kalan() <= 0) return uzunBekle(SON_IZLEME_MS, hata = false)
+        val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.takipArasi(rastgele)
         return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
     }
 
