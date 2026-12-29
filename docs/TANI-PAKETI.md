@@ -59,3 +59,8 @@ Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket**.
 5. Profil > ⋯ > **Gönderileri yönet**
 6. Etkinlik günlüğü > **Arşiv**
 7. Etkinlik günlüğü > **Çöp kutusu**
+
+## Pakette ne açık, ne gizli (1.1.1)
+- **Açık kalır:** arayüz yazıları. Bunlar V1'in düğmeleri (Seç, Sil, Beğenmekten vazgeç...), V2'nin tanıyacağı düğmeler (Arşivle, Kaldır, Kaydedilenlerden kaldır, Tümünü temizle, Tüm gönderiler, Takiptesin, Takip et, Takipten çık...) ve ekran ya da menü adları (Yanıtlar, Fotoğraflar ve videolar, Takip edilenler...). Bilinmeyen bir menü adı yalnızca bütün kelimeleri kapalı bir arayüz sözlüğündeyse açık kalır (ör. "Hikaye arşivi").
+- **Gizli kalır:** kullanıcı adları (arayüz kelimesine benzeseler de: "reels", "son.aramalar"), kişi adları, yorumlar, açıklamalar, arama geçmişi satırları ve uzun numaralar. Arayüz kelimesiyle yan yana gelen bir ad da ("Ayşe Kaldır") gizlenir.
+- 1.1.0 bu V2 düğme yazılarını da gizliyordu; o sürümle alınan paket V2 için eksik kalır. Paketi 1.1.1 ya da sonraki bir derlemeyle al.
