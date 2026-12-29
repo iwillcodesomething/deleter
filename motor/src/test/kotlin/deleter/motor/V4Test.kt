@@ -62,3 +62,40 @@ class V4Test {
         assertFalse("harika video" in m)
     }
 }
+
+class V42Test {
+    private val v4 = V4Test()
+
+    @Test
+    fun `x ekranlari tanınır`() {
+        val ornekler = mapOf(
+            "Gönderiler" to EkranTuru.X_GONDERILER, "Posts" to EkranTuru.X_GONDERILER, "Tweets" to EkranTuru.X_GONDERILER,
+            "Yanıtlar" to EkranTuru.X_YANITLAR, "Likes" to EkranTuru.X_BEGENILER, "Beğeniler" to EkranTuru.X_BEGENILER,
+            "Medya" to EkranTuru.X_MEDYA, "Ayarlar ve gizlilik" to EkranTuru.X_AYARLAR,
+        )
+        for ((b, t) in ornekler) assertEquals(t, EkranTanima.tur(v4.ekran(b), uygulama = Uygulama.X), b)
+    }
+
+    @Test
+    fun `ayni yazi her uygulamada kendi ekranina gider`() {
+        // "Beğeniler": Instagram'da Beğeniler (silinebilir), X'te X beğeniler (silme kapalı), TikTok'ta bilinmiyor.
+        assertEquals(EkranTuru.X_BEGENILER, EkranTanima.tur(v4.ekran("Beğeniler"), uygulama = Uygulama.X))
+        assertEquals(EkranTuru.BILINMIYOR, EkranTanima.tur(v4.ekran("Beğeniler"), uygulama = Uygulama.TIKTOK))
+        assertFalse(Uygulama.X.silmeAcik)
+    }
+}
+
+class V42SekmeTest {
+    @Test
+    fun `x profilinde secili sekme ekran turunu belirler`() {
+        val sekmeler = listOf("Gönderiler", "Yanıtlar", "Medya", "Beğeniler")
+        for ((i, secili) in sekmeler.withIndex()) {
+            val dugumler = sekmeler.mapIndexed { k, s ->
+                UiDugum(k, "android.widget.TextView", metin = s, tiklanabilir = true, secili = k == i, sinir = Dikdortgen(k * 270, 400, k * 270 + 260, 480))
+            }
+            val kok = UiDugum(-1, cocuklar = listOf(UiDugum(10, "android.widget.FrameLayout", sinir = Dikdortgen(0, 0, 1080, 2340), cocuklar = dugumler)))
+            val beklenen = listOf(EkranTuru.X_GONDERILER, EkranTuru.X_YANITLAR, EkranTuru.X_MEDYA, EkranTuru.X_BEGENILER)[i]
+            assertEquals(beklenen, EkranTanima.tur(kok, uygulama = Uygulama.X), secili)
+        }
+    }
+}

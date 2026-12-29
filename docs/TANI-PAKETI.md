@@ -41,6 +41,15 @@ Deleter paneli TikTok'ta da çıkar. Silme kapalı; yalnızca **Ekranı kaydet**
 
 Sonra **Paket**'e bas ve gönder. Instagram ve TikTok ekranları aynı pakette olabilir; her ekranın hangi uygulamadan geldiği yazılır.
 
+## X (V4.2)
+Silme kapalı; yalnızca **Ekranı kaydet** ve **Paket**.
+1. Profilin, **Gönderiler** sekmesi
+2. **Yanıtlar** sekmesi
+3. **Medya** sekmesi
+4. **Beğeniler** sekmesi
+5. Bir gönderinin "…" menüsü açıkken (Sil seçeneği görünürken), hiçbir şeye basmadan
+6. **Ayarlar ve gizlilik**
+
 ## Pakette ne açık, ne gizli (1.1.1)
 - **Açık kalır:** arayüz yazıları. Bunlar V1'in düğmeleri (Seç, Sil, Beğenmekten vazgeç...), V2'nin tanıyacağı düğmeler (Arşivle, Kaldır, Kaydedilenlerden kaldır, Tümünü temizle, Tüm gönderiler, Takiptesin, Takip et, Takipten çık...) ve ekran ya da menü adları (Yanıtlar, Fotoğraflar ve videolar, Takip edilenler...). Bilinmeyen bir menü adı yalnızca bütün kelimeleri kapalı bir arayüz sözlüğündeyse açık kalır (ör. "Hikaye arşivi").
 - **Gizli kalır:** kullanıcı adları (arayüz kelimesine benzeseler de: "reels", "son.aramalar"), kişi adları, yorumlar, açıklamalar, arama geçmişi satırları ve uzun numaralar. Arayüz kelimesiyle yan yana gelen bir ad da ("Ayşe Kaldır") gizlenir.
