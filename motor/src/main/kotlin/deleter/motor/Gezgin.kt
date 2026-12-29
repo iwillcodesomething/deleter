@@ -50,6 +50,9 @@ class Gezgin(val hedef: EkranTuru) {
         if (hedefte(e)) return Adim.Dur(DurmaNedeni.HEDEFTE, "${hedef.ad} ekranı açık.")
         // En ileri görünen basamak.
         for (i in yol.indices.reversed()) {
+            // Son basamağa yalnız yolun bir önceki ekranında basılır: alt çubuktaki "Reels" ya da profildeki
+            // "Gönderiler/Reels/Etiketler" sekmeleri aynı yazıyı taşır ama Hareketlerin ekranları değildir.
+            if (i == yol.lastIndex && i > 0 && !e.baslikta(yol[i - 1].yazilar)) continue
             val d = e.bul(yol[i].yazilar, sadeceListeDisi = false)
                 .filter { it.gorunur }
                 .firstOrNull { e.tiklanabilirAta(it).tiklanabilir || it.tiklanabilir }
@@ -60,6 +63,7 @@ class Gezgin(val hedef: EkranTuru) {
             dokunus++
             if (dokunus > 20) return Adim.Dur(DurmaNedeni.YOL_BULUNAMADI, "Çok adım oldu.")
             val h = e.tiklanabilirAta(d)
+            if (i == yol.lastIndex) sonBasamakBasildi = true
             return Adim.Dokun(h.no, d.sinir.ortaX, d.sinir.ortaY, tikla = false, sonraBekle = 700)
         }
         bulunamadi++
@@ -67,8 +71,22 @@ class Gezgin(val hedef: EkranTuru) {
         return Adim.Bekle(400, tazeOku = true)
     }
 
-    private fun hedefte(e: EkranAnalizi): Boolean =
+    /** Son basamağa yolun bir önceki ekranından basıldı mı (bu çalışmada)? */
+    private var sonBasamakBasildi = false
+
+    private fun hedefte(e: EkranAnalizi): Boolean = when (hedef) {
         // Kaydedilenlerde silinebilen ekran koleksiyonun içi ("Tüm gönderiler"), menü değil.
-        if (hedef == EkranTuru.KAYDEDILENLER) e.bul(Etiketler.KAYDEDILEN_EK_BASLIK).isNotEmpty()
-        else EkranTanima.tur(e.kok) == hedef
+        EkranTuru.KAYDEDILENLER -> e.bul(Etiketler.KAYDEDILEN_EK_BASLIK).isNotEmpty()
+        // Seçimli ekranlar: başlık yetmez (Reels akışı, profil sekmeleri aynı yazıyı taşır). Ya son basamağa
+        // önceki ekrandan basılmış olmalı ya da ekranda "Seç" düğmesi olmalı. Belirsizse hedefte sayılmaz.
+        in SECIMLI -> EkranTanima.tur(e.kok) == hedef && (sonBasamakBasildi || e.secButonu != null)
+        else -> EkranTanima.tur(e.kok) == hedef
+    }
+
+    companion object {
+        private val SECIMLI = setOf(
+            EkranTuru.BEGENILER, EkranTuru.YORUMLAR, EkranTuru.HIKAYE_YANITLARI, EkranTuru.DEGERLENDIRMELER,
+            EkranTuru.CIKARTMA_YANITLARI, EkranTuru.ETIKETLER, EkranTuru.GONDERILER, EkranTuru.REELS, EkranTuru.HIKAYELER,
+        )
+    }
 }

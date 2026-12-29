@@ -200,9 +200,21 @@ class EkranAnalizi(
     fun eylemSayisi(tur: Tur): Int? = eylemButonlari(tur).firstNotNullOfOrNull { Metin.sayi(it.etiket) }
 
     /** Ekran başlığına bakarak hangi etkinlik ekranında olduğumuzu tahmin eder. */
+    /** Ekranın üst kısmı (yüksekliğin %30'u): başlıklar burada; alttaki gezinme çubuğu sayılmaz. */
+    private val baslikSiniri: Int by lazy {
+        val y = tum.maxOfOrNull { it.sinir.alt } ?: 0
+        if (y > 0) y * 3 / 10 else Int.MAX_VALUE
+    }
+
+    /** Liste dışında, ekranın üst kısmında bu yazılardan biri var mı? */
+    fun baslikta(kume: Set<String>): Boolean = bul(kume).any { it.gorunur && it.sinir.ust < baslikSiniri }
+
     fun turTahmini(): Tur? {
-        // Tek bir türün başlığı görünüyorsa o; birden çoksa (ör. Etkileşimler menüsü) tür yok.
-        val bulunan = Tur.values().filter { bul(it.baslik).isNotEmpty() }
+        // Tek bir türün başlığı görünüyorsa o; birden çoksa (ör. Etkileşimler menüsü) tür yok. Yalnızca ekranın
+        // üst kısmına bakılır: alt çubuktaki "Reels" sekmesi Beğeniler ekranını belirsiz yapmasın.
+        val bulunan = Tur.values().filter { baslikta(it.baslik) }
+            // Gönderiler / Reels arşiv ekranında "Seç" düğmesi (ya da seçim modu) vardır; Reels akışında yoktur.
+            .filter { it.ekran != Tur.GONDERI_ARSIV || secButonu != null || eylemButonu(it) != null }
         return bulunan.singleOrNull()
     }
 
