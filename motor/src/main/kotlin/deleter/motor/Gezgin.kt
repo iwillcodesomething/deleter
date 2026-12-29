@@ -34,7 +34,7 @@ class Gezgin(val hedef: EkranTuru) {
         EkranTuru.SON_ARAMALAR -> listOf(profil, menu, hareketlerin, son(hedef))
         EkranTuru.GONDERILER, EkranTuru.REELS, EkranTuru.HIKAYELER -> listOf(profil, menu, hareketlerin, fotoVideo, son(hedef))
         EkranTuru.KAYDEDILENLER -> listOf(profil, menu, kaydedilenler, Basamak("Tüm gönderiler", Etiketler.KAYDEDILEN_EK_BASLIK))
-        EkranTuru.TAKIP, EkranTuru.BILINMIYOR -> emptyList()
+        else -> emptyList() // Takip edilenler, bilinmeyen ve Instagram dışı ekranlar
     }
 
     val destekleniyor: Boolean get() = yol.isNotEmpty()

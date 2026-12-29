@@ -1,5 +1,12 @@
 # Durum
 
+## 2026-12-22 — V4.1 TikTok: tanı paketi (dal `claude/v4-1-tiktok`)
+- Panel artık TikTok'ta da çıkıyor (başlıkta "Deleter · TikTok"). **Silme ve Git kapalı**; Ekranı kaydet ve Paket çalışır.
+- TikTok ekranları tanınıyor: profil, beğenilen videolar, favoriler, yeniden paylaşımlar, ayarlar, etkinlik merkezi, izleme geçmişi, yorum geçmişi (TR + EN, telefonda doğrulanmadı).
+- Uygulamalar birbirinin ekranını almaz; paket her ekranın uygulamasını yazar; tanı raporu yüklü bütün desteklenen uygulamaların sürümünü yazar.
+- Ekrem için liste: [TANI-PAKETI.md](TANI-PAKETI.md#tiktok-v41).
+- 76 test geçiyor (4 yeni).
+
 ## 2026-12-22 — V3 Sağlamlık (dal `claude/v3-saglamlik`)
 - **Silme sonrası doğrulama:** onaydan önce seçilenler (ekranda tek açıklamalı olanlar) not alınır; silmeden sonra yarısından fazlası listede durursa kısa süre beklenir, yine duruyorsa parti sayılmadan durulur ("Silme doğrulanamadı").
 - **İzinli hatırlatma:** kullanıcı açarsa, işlem engelinden 24 saat sonra ya da günlük sınır dolunca ertesi sabah 09:00'da bildirim. Deleter kendiliğinden silmeye başlamaz.

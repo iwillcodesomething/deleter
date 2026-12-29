@@ -118,7 +118,7 @@ class Panel(private val servis: TemizlikServisi) {
             setPadding(dp(12), dp(10), dp(12), dp(12))
         }
         val baslik = TextView(servis).apply {
-            text = "Deleter"
+            text = if (servis.aktifUygulama == deleter.motor.Uygulama.INSTAGRAM) "Deleter" else "Deleter · ${servis.aktifUygulama.ad}"
             setTextColor(Color.WHITE)
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
