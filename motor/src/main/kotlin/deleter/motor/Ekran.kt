@@ -2,10 +2,50 @@ package deleter.motor
 
 import kotlin.math.abs
 
-/** Temizlenecek etkinlik türü. */
-enum class Tur(val ad: String) {
-    BEGENI("beğeni"),
-    YORUM("yorum"),
+/**
+ * Temizlenecek etkinlik türü.
+ * [dogrulandi]: ekran telefonda doğrulandı mı. Doğrulanmamış (deneysel) türlerde Dene her zaman
+ * çalışır; Sil yalnızca kullanıcı "Deneysel türler"i açtıysa.
+ * [tumunuTemizle]: liste seçimle değil, tek "Tümünü temizle" düğmesiyle silinir (Son aramalar).
+ */
+enum class Tur(
+    val ad: String,
+    val trBaslik: String,
+    val enBaslik: String,
+    val trEylem: String,
+    val enEylem: String,
+    val dogrulandi: Boolean,
+    val tumunuTemizle: Boolean = false,
+) {
+    BEGENI("beğeni", "Beğeniler", "Likes", "Beğenmekten Vazgeç", "Unlike", true),
+    YORUM("yorum", "Yorumlar", "Comments", "Sil", "Delete", true),
+    HIKAYE_YANITI("hikâye yanıtı", "Hikaye yanıtları", "Story replies", "Sil", "Delete", false),
+    DEGERLENDIRME("değerlendirme", "Değerlendirmeler", "Reviews", "Sil", "Delete", false),
+    ETIKET("etiket", "Etiketler", "Tags", "Etiketleri kaldır", "Remove tags", false),
+    CIKARTMA("çıkartma yanıtı", "Çıkartma yanıtları", "Sticker responses", "Sil", "Delete", false),
+    ARAMA("son arama", "Son aramalar", "Recent searches", "Tümünü temizle", "Clear all", false, tumunuTemizle = true),
+    ;
+
+    /** Ekran başlığı yazıları. */
+    val baslik: Set<String>
+        get() = when (this) {
+            BEGENI -> Etiketler.BEGENI_BASLIK
+            YORUM -> Etiketler.YORUM_BASLIK
+            HIKAYE_YANITI -> EkranTuru.HIKAYE_YANITLARI.etiketler
+            DEGERLENDIRME -> EkranTuru.DEGERLENDIRMELER.etiketler
+            ETIKET -> EkranTuru.ETIKETLER.etiketler
+            CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI.etiketler
+            ARAMA -> EkranTuru.SON_ARAMALAR.etiketler
+        }
+
+    /** Seçilenlere uygulanan eylem düğmesinin yazıları. */
+    val eylem: Set<String>
+        get() = when (this) {
+            BEGENI -> Etiketler.BEGENI_KALDIR
+            ETIKET -> Etiketler.ETIKET_KALDIR
+            ARAMA -> Etiketler.TUMUNU_TEMIZLE
+            else -> Etiketler.SIL
+        }
 }
 
 /**
@@ -35,7 +75,7 @@ class EkranAnalizi(
 
     /** Liste değil, ekranın iskeleti olduğunu gösteren yazılar (alt çubuktaki eylem düğmesi, Seç, başlık). */
     private val iskeletEtiketleri: Set<String> =
-        Etiketler.SEC + Etiketler.BEGENI_KALDIR + Etiketler.SIL + Etiketler.BEGENI_BASLIK + Etiketler.YORUM_BASLIK
+        Etiketler.SEC + Tur.values().flatMap { it.baslik + it.eylem }
 
     /** Kullanıcının kendi yorum yazıları yanlış alarm vermesin diye yalnızca düğme/tıklanabilir düğümlere bakılır. */
     private fun iskeletDugumu(d: UiDugum): Boolean =
@@ -95,15 +135,30 @@ class EkranAnalizi(
                 (Etiketler.eslesir(d.metin, kume, ekIzin) || Etiketler.eslesir(d.aciklama, kume, ekIzin))
         }
 
-    /** Uyarı yazıları yalnızca listenin dışında aranır; kullanıcının kendi yorumları yanlış alarm vermesin. */
-    val engelVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.ENGEL) || Etiketler.icerir(it.aciklama, Etiketler.ENGEL)) }
-    val hataVar: Boolean = tum.any { listeDisi(it) && (Etiketler.icerir(it.metin, Etiketler.HATA) || Etiketler.icerir(it.aciklama, Etiketler.HATA)) }
+    private fun uyariYazisi(d: UiDugum, ifadeler: List<String>): Boolean =
+        Etiketler.icerir(d.metin, ifadeler) || Etiketler.icerir(d.aciklama, ifadeler)
+
+    /**
+     * "Liste" aslında bir uyarı penceresinin kaydırılabilir gövdesi mi? Arkadaki ekran ağaçta yokken
+     * pencerenin ScrollView'u liste seçilir. Gövdede dokunulabilir hiçbir şey yoksa (yorum satırları
+     * dokunulabilir) ve ekranda Tamam/OK düğmesi varsa öyle sayılır.
+     */
+    private val listeUyariGovdesi: Boolean = liste != null &&
+        gorunenler(liste).none { it.tiklanabilir } &&
+        tum.any { d -> (d.tiklanabilir || d.sinif?.contains("Button") == true) && Etiketler.eslesir(d.etiket, Etiketler.TAMAM, ekIzin = true) }
+
+    /**
+     * Uyarı yazıları listenin dışında aranır; kullanıcının kendi yorumları yanlış alarm vermesin.
+     * Liste bir uyarı penceresinin gövdesiyse içine de bakılır.
+     */
+    val engelVar: Boolean = tum.any { (listeDisi(it) || listeUyariGovdesi) && uyariYazisi(it, Etiketler.ENGEL) }
+    val hataVar: Boolean = tum.any { (listeDisi(it) || listeUyariGovdesi) && uyariYazisi(it, Etiketler.HATA) }
 
     val secButonu: UiDugum? get() = bul(Etiketler.SEC).firstOrNull()
     val iptalButonu: UiDugum? get() = bul(Etiketler.IPTAL).firstOrNull()
     val tamamButonu: UiDugum? get() = bul(Etiketler.TAMAM).firstOrNull()
 
-    fun eylemEtiketleri(tur: Tur): Set<String> = if (tur == Tur.BEGENI) Etiketler.BEGENI_KALDIR else Etiketler.SIL
+    fun eylemEtiketleri(tur: Tur): Set<String> = tur.eylem
 
     /** "Beğenmekten Vazgeç (3)" / "Sil (3)" düğmeleri; ekranda en alttaki en sona. */
     fun eylemButonlari(tur: Tur): List<UiDugum> =
@@ -111,18 +166,18 @@ class EkranAnalizi(
 
     fun eylemButonu(tur: Tur): UiDugum? = eylemButonlari(tur).firstOrNull()
 
+    /** Onay penceresinin sorusundaki sayı ("312 gönderiyi beğenmekten vazgeçilsin mi?"), varsa. */
+    fun onaySorusuSayisi(): Int? = tum.filter { listeDisi(it) && (it.metin?.trim()?.endsWith("?") == true) }
+        .mapNotNull { Metin.sayi(it.metin) }.maxOrNull()
+
     /** Eylem düğmesindeki sayı ("Beğenmekten Vazgeç (3)" -> 3); iç içe düğümlerden hangisinde yazıyorsa. */
     fun eylemSayisi(tur: Tur): Int? = eylemButonlari(tur).firstNotNullOfOrNull { Metin.sayi(it.etiket) }
 
     /** Ekran başlığına bakarak hangi etkinlik ekranında olduğumuzu tahmin eder. */
     fun turTahmini(): Tur? {
-        val begeni = bul(Etiketler.BEGENI_BASLIK).isNotEmpty()
-        val yorum = bul(Etiketler.YORUM_BASLIK).isNotEmpty()
-        return when {
-            begeni && !yorum -> Tur.BEGENI
-            yorum && !begeni -> Tur.YORUM
-            else -> null
-        }
+        // Tek bir türün başlığı görünüyorsa o; birden çoksa (ör. Etkileşimler menüsü) tür yok.
+        val bulunan = Tur.values().filter { bul(it.baslik).isNotEmpty() }
+        return bulunan.singleOrNull()
     }
 
     /**
@@ -133,7 +188,9 @@ class EkranAnalizi(
     fun secimModu(tur: Tur): Boolean {
         if (eylemButonu(tur) != null) return true
         if (secButonu != null) return false
-        return iptalButonu != null || (liste?.let { buyukKutular(it).isNotEmpty() || gorunenler(it).any { d -> isaretKutusu(d) } } == true)
+        // Yalnızca seçimi iptal eden düğme sayılır: "Kapat", "Done" gibi düğmeler (ör. bir gönderinin yorum
+        // sayfası) seçim modu değildir.
+        return bul(Etiketler.SECIM_IPTAL).isNotEmpty() || (liste?.let { buyukKutular(it).isNotEmpty() || gorunenler(it).any { d -> isaretKutusu(d) } } == true)
     }
 
     /** Eylem düğmesi basılabilir mi? İçindeki ya da üstündeki düğümlerden biri pasifse (seçim yokken) hayır. */

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -114,6 +115,14 @@ class AnaEkran : Activity() {
         }
         kok.addView(partiGrubu)
 
+        kok.addView(baslik("Deneysel türler"))
+        kok.addView(yazi("Hikâye yanıtları, değerlendirmeler, etiketler, çıkartma yanıtları ve son aramalar ekranları telefonda henüz doğrulanmadı. Bu ekranlarda Dene her zaman çalışır ve hiçbir şey silmez. Sil yalnızca aşağıdaki kutu açıksa çalışır."))
+        kok.addView(CheckBox(this).apply {
+            text = "Deneysel türlerde silmeye izin ver"
+            isChecked = kayit.deneysel
+            setOnCheckedChangeListener { _, acik -> kayit.deneysel = acik }
+        })
+
         kok.addView(baslik("İlerleme"))
         ilerlemeYazi = yazi("")
         kok.addView(ilerlemeYazi)
@@ -158,6 +167,7 @@ class AnaEkran : Activity() {
         val bugunSayi = i.gunuGuncelle(bugun).gunSayi
         ilerlemeYazi.text = buildString {
             append("Silinen beğeni: ${i.begeniToplam}\nSilinen yorum: ${i.yorumToplam}\n")
+            if (i.digerToplam > 0) append("Silinen diğer (V2): ${i.digerToplam}\n")
             append("Bugün: $bugunSayi / ${hiz.gunlukSinir}\n")
             append("(Sayılar Deleter'ın saydığıdır, Instagram'ın onayı değildir.)")
             if (i.sonDurum.isNotBlank()) append("\n\nSon durum: ").append(i.sonDurum)

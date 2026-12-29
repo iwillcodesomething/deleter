@@ -6,13 +6,22 @@ package deleter.motor
  * yalnızca bilinen arayüz yazıları (Seç, Sil, Beğeniler...) ve görünüm kimlikleri açık kalır.
  */
 object Tani {
+    private val PAKET = Regex("""\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2,}\b""")
+
+    /** Eski sürümlerin kayıtlarında kalmış olabilecek uygulama paket adlarını ("com.ornek.uygulama") gizler. */
+    fun paketGizle(metin: String): String = PAKET.replace(metin, "başka bir uygulama")
+
     fun maskele(yazi: String?): String? {
         if (yazi.isNullOrBlank()) return null
         // Yalnızca tam eşleşme (sayı ve noktalama dışında): "Sil bunu Mehmet" gibi bilinen bir kelimeyle
         // başlayan ya da biten kişisel yazılar açık kalmasın.
         // Eşleşmede rakamlar atılır; "Tamam 0532 123 45 67" gibi telefon ya da kimlik numarası açık kalmasın:
         // yalnızca tek ve kısa bir sayı (seçim sayacı, ör. "Unlike (12)") olan arayüz yazıları açık kalır.
-        if (Etiketler.eslesir(yazi, Etiketler.BILINEN) && kisaSayac(yazi)) return yazi
+        // 1.1.1: kullanıcı adına benzeyen yazılar ("reels", "son.aramalar") bilinen bir başlıkla aynı olsa da gizli kalır.
+        // V2 düğme yazıları ve yalnız arayüz kelimelerinden oluşan menü adları açık kalır (bkz. TaniSozluk).
+        if (!TaniSozluk.kullaniciAdinaBenzer(yazi) && kisaSayac(yazi) &&
+            (Etiketler.eslesir(yazi, Etiketler.BILINEN) || TaniSozluk.arayuzYazisi(yazi))
+        ) return yazi
         // Uyarı yazısı bir yorumun içinde de geçebilir: yazının tamamı değil, yalnızca eşleşen bilinen ifade gösterilir.
         val n = Metin.normal(yazi)
         (Etiketler.ENGEL + Etiketler.HATA).firstOrNull { n.contains(it) }?.let { ifade ->

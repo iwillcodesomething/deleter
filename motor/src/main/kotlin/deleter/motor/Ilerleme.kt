@@ -9,6 +9,8 @@ package deleter.motor
 data class Ilerleme(
     val begeniToplam: Int = 0,
     val yorumToplam: Int = 0,
+    /** V2 türleri (hikâye yanıtı, değerlendirme, etiket, çıkartma, arama...) toplamı. */
+    val digerToplam: Int = 0,
     /** Bugünün tarihi, yyyy-MM-dd (telefon saatine göre). */
     val gun: String = "",
     val gunSayi: Int = 0,
@@ -24,6 +26,7 @@ data class Ilerleme(
         return when (tur) {
             Tur.BEGENI -> g.copy(begeniToplam = g.begeniToplam + adet, gunSayi = g.gunSayi + adet)
             Tur.YORUM -> g.copy(yorumToplam = g.yorumToplam + adet, gunSayi = g.gunSayi + adet)
+            else -> g.copy(digerToplam = g.digerToplam + adet, gunSayi = g.gunSayi + adet)
         }
     }
 

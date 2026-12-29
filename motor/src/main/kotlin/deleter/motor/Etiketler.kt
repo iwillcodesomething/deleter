@@ -5,7 +5,9 @@ object Metin {
     private val bosluk = Regex("\\s+")
     private val rakam = Regex("[0-9]+")
     private val noktalama = Regex("[()\\[\\]•·:.,!?\"'«»“”]")
-    private val sayiBul = Regex("([0-9]{1,5})")
+    /** Binlik ayraçlı ("1.234", "1,234", "1 234") ya da düz sayı. */
+    private val sayiBul = Regex("([0-9]{1,3}(?:[.,\u00A0\u202F ][0-9]{3})+|[0-9]{1,7})")
+    private val rakamDisi = Regex("[^0-9]")
 
     /** Küçük harfe çevirir; i/ı/İ/I farkını yok sayar, boşlukları sadeleştirir. */
     fun normal(s: String?): String {
@@ -14,6 +16,8 @@ object Metin {
         for (c in s) {
             when (c) {
                 'İ', 'I', 'ı' -> sb.append('i')
+                // Kesme işaretleri tek biçime: Instagram "Couldn’t" (U+2019) da yazabilir.
+                '\u2019', '\u2018', '\u02BC', '\u2032', '\u00B4', '`' -> sb.append('\'')
                 '̇' -> Unit
                 ' ' -> sb.append(' ')
                 else -> sb.append(c.lowercaseChar())
@@ -26,8 +30,8 @@ object Metin {
     fun cekirdek(s: String?): String =
         normal(s).replace(rakam, " ").replace(noktalama, " ").replace(bosluk, " ").trim()
 
-    /** Yazıdaki ilk sayı: "Beğenmekten Vazgeç (12)" -> 12. */
-    fun sayi(s: String?): Int? = sayiBul.find(s ?: "")?.groupValues?.get(1)?.toIntOrNull()
+    /** Yazıdaki ilk sayı: "Beğenmekten Vazgeç (12)" -> 12, "Unlike (1,234)" -> 1234. */
+    fun sayi(s: String?): Int? = sayiBul.find(s ?: "")?.groupValues?.get(1)?.replace(rakamDisi, "")?.toIntOrNull()
 }
 
 /**
@@ -43,7 +47,11 @@ object Etiketler {
         "Beğenileri Kaldır", "Beğenmeyi Kaldır", "Beğenmeyi Bırak",
     )
     val SIL = kume("Delete", "Sil", "Yorumları sil", "Yorumu sil", "Delete comments", "Delete comment")
+    val ETIKET_KALDIR = kume("Remove tags", "Remove tag", "Remove", "Etiketleri kaldır", "Etiketi kaldır", "Kaldır")
+    val TUMUNU_TEMIZLE = kume("Clear all", "Tümünü temizle", "Tümünü Temizle", "Hepsini temizle", "Clear search history", "Arama geçmişini temizle")
     val IPTAL = kume("Cancel", "İptal", "Vazgeç", "Done", "Bitti", "Kapat", "Close")
+    /** Seçim modunu kapatan düğme; seçim modunun işareti olarak yalnızca bunlar sayılır. */
+    val SECIM_IPTAL = kume("Cancel", "İptal", "Vazgeç")
     val TAMAM = kume("OK", "Tamam", "Anladım", "Got it", "Dismiss")
 
     val BEGENI_BASLIK = kume("Likes", "Beğeniler", "Beğenmeler", "Beğendiklerin", "Beğendiğin gönderiler", "Beğenilerin")
@@ -72,7 +80,7 @@ object Etiketler {
     ).map { Metin.normal(it) }
 
     /** Tanı raporunda maskelenmeden bırakılan bilinen yazılar. */
-    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
+    val BILINEN: Set<String> = SEC + BEGENI_KALDIR + SIL + ETIKET_KALDIR + TUMUNU_TEMIZLE + IPTAL + TAMAM + BEGENI_BASLIK + YORUM_BASLIK + SIRALA +
         kume("Your activity", "Hareketlerin", "Interactions", "Etkileşimler", "Select all", "Tümünü seç") +
         // Telefonda görülen sıralama/süzgeç açıklamaları (Tanı tam eşleşme ister).
         kume("Tüm tarihler, tarihe göre filtrele", "Newest to oldest, sort order") +

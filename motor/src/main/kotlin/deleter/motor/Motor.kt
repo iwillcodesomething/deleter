@@ -51,7 +51,7 @@ data class DenemeRaporu(
     val eylemEtkin: Boolean = false,
     val eylemSayisi: Int? = null,
 ) {
-    fun ozet(tur: Tur): String = buildString {
+    fun ozet(tur: Tur): String = if (tur.tumunuTemizle) temizleOzeti(tur) else buildString {
         append(if (secButonuBulundu) "✓ Seç düğmesi" else "✗ Seç düğmesi yok")
         append(if (secimModuAcildi) "\n✓ Seçim modu açıldı" else "\n✗ Seçim modu açılmadı")
         append("\n• İlk ekranda $ekrandakiOge öğe vardı, $dokunulan öğe seçildi")
@@ -68,7 +68,19 @@ data class DenemeRaporu(
         }
     }
 
-    val basarili: Boolean get() = secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
+    private fun temizleOzeti(tur: Tur): String = buildString {
+        append("• Listede $ekrandakiOge öğe görünüyor")
+        if (eylemButonuBulundu) {
+            append(if (eylemEtkin) "\n✓ \"${tur.trEylem}\" düğmesi bulundu" else "\n✗ \"${tur.trEylem}\" düğmesi pasif")
+            if (eylemEtkin) append("\nGerçek modda bu listenin tamamı tek dokunuşla temizlenirdi.")
+        } else {
+            append("\n✗ \"${tur.trEylem}\" düğmesi bulunamadı")
+        }
+    }
+
+    val basarili: Boolean
+        get() = if (secButonuBulundu || secimModuAcildi) secimModuAcildi && dokunulan > 0 && eylemButonuBulundu && eylemEtkin
+        else eylemButonuBulundu && eylemEtkin
 }
 
 /**
@@ -158,6 +170,40 @@ class Motor(
     private var bilinmeyenOkuma = 0
     /** Seçilen sayının parti hedefini aştığı deneme sayısı. */
     private var asimDenemesi = 0
+    /** Bu partide düğme sayacında görülen en büyük sayı; sayaç küçülürse okuma yanlıştır. */
+    private var enBuyukSayac = 0
+    /** Süren uzun beklemenin (dinlenme ya da hata sonrası) kalanı. Parça parça beklenir, ekran her parçada okunur. */
+    private var beklemeKalan = 0L
+    private var beklemeHata = false
+    /** Paneldeki bekleme yazısı için: bu adımdan sonra daha ne kadar beklenecek. */
+    val beklemeKalanMs: Long get() = beklemeKalan
+
+    /**
+     * Uzun beklemeyi en çok [BEKLEME_PARCASI] ms'lik parçalara böler. Her parçadan sonra ekran yalnızca okunur
+     * (dokunulmaz), böylece bekleme sırasında çıkıp kapanan bir engel uyarısı da görülür. Toplam süre değişmez.
+     */
+    private fun uzunBekle(ms: Long, hata: Boolean): Adim {
+        beklemeKalan = ms
+        beklemeHata = hata
+        return beklemeParcasi()
+    }
+
+    private fun beklemeParcasi(): Adim {
+        val p = minOf(BEKLEME_PARCASI, beklemeKalan)
+        beklemeKalan -= p
+        if (beklemeHata) hataAdimi = true else dinlenmeAdimi = true
+        return Adim.Bekle(p, tazeOku = true)
+    }
+
+    /** Hata uyarısında Tamam'a bas, sonra uzun beklemeyi parça parça sürdür. */
+    private fun tamamVeBekle(e: EkranAnalizi, ok: UiDugum?, ms: Long): Adim {
+        if (ok == null) return uzunBekle(ms, hata = true)
+        val ilk = minOf(BEKLEME_PARCASI, ms)
+        beklemeKalan = ms - ilk
+        beklemeHata = true
+        hataAdimi = true
+        return dokun(e, ok, ilk)
+    }
 
     private fun dur(n: DurmaNedeni, ayrinti: String = "") = Adim.Dur(n, ayrinti)
 
@@ -190,7 +236,10 @@ class Motor(
     private fun u(ms: Long): Long = uyum.ekranMs(ms)
 
     private fun adimIc(e: EkranAnalizi): Adim {
-        if (e.engelVar) return dur(DurmaNedeni.ENGEL)
+        if (e.engelVar) { beklemeKalan = 0; return dur(DurmaNedeni.ENGEL) }
+        // Dinlenme ya da hata sonrası bekleme sürüyor: yalnızca oku (engel yukarıda denetlendi), hiçbir şeye dokunma.
+        if (beklemeKalan > 0) return beklemeParcasi()
+        if (tur.tumunuTemizle) return temizle(e)
         if (e.hataVar && faz != Faz.SILINIYOR) {
             hataSayac++
             if (hataSayac >= 3) return dur(DurmaNedeni.HATA_TEKRAR)
@@ -199,7 +248,7 @@ class Motor(
             val ok = e.tamamButonu
             faz = Faz.BASLA
             val b = uyum.dinlenmeMs(5_000L * hataSayac)
-            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+            return tamamVeBekle(e, ok, b)
         }
         return when (faz) {
             Faz.BASLA -> basla(e)
@@ -218,6 +267,23 @@ class Motor(
     private val bizimEkran: EkranTuru = when (tur) {
         Tur.BEGENI -> EkranTuru.BEGENILER
         Tur.YORUM -> EkranTuru.YORUMLAR
+        Tur.HIKAYE_YANITI -> EkranTuru.HIKAYE_YANITLARI
+        Tur.DEGERLENDIRME -> EkranTuru.DEGERLENDIRMELER
+        Tur.ETIKET -> EkranTuru.ETIKETLER
+        Tur.CIKARTMA -> EkranTuru.CIKARTMA_YANITLARI
+        Tur.ARAMA -> EkranTuru.SON_ARAMALAR
+    }
+
+    /**
+     * Seçimsiz akışlarda (Tümünü temizle, takipten çıkma) dokunmadan önce ekran denetimi: bizim ekransa
+     * null; başka bir türse dur; bilinmiyorsa kısa süre yeniden oku, sonra dur.
+     */
+    private fun ekranDenetle(e: EkranAnalizi): Adim? {
+        val t = EkranTanima.tur(e)
+        if (t == bizimEkran) { bilinmeyenOkuma = 0; return null }
+        if (t != EkranTuru.BILINMIYOR) return yanlisEkran(t)
+        if (++bilinmeyenOkuma < 5) return Adim.Bekle(u(300), tazeOku = true)
+        return yanlisEkran(null)
     }
 
     /** Ekranda başka bir türün başlığı mı var? (Seçim modunda başlık sayıya dönebilir; o zaman bilinmez.) */
@@ -250,6 +316,7 @@ class Motor(
         gecisOncesiSayi = null
         dogrulandi = false
         istenen = 0
+        enBuyukSayac = 0
         sonUzlasma = -1
         dokunulanlar.clear()
         bekleme = 0
@@ -331,6 +398,7 @@ class Motor(
         val ogeler = e.ogeler()
         if (rapor.ekrandakiOge == 0) rapor = rapor.copy(ekrandakiOge = ogeler.size)
         val sayac = e.eylemSayisi(tur)
+        if (sayac != null && sayac > enBuyukSayac) enBuyukSayac = sayac
 
         // 1) İlk geçişin doğrulanması.
         val g = gecis
@@ -479,6 +547,11 @@ class Motor(
             val iptal = e.iptalButonu
             return if (iptal != null) dokun(e, iptal, 800) else Adim.Geri(800)
         }
+        val okunan = e.eylemSayisi(tur)
+        if (okunan != null && okunan < enBuyukSayac) {
+            // Sayaç küçüldü: yazı yanlış okunuyor olabilir (ör. binlik ayraç). Onaylama.
+            return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçim sayacı tutarsız ($okunan, önce $enBuyukSayac); silmeden durdum.")
+        }
         if (n > partiHedef) {
             // Sayaç hedefin üstünde (ör. geç güncellenen sayaç yüzünden fazladan dokunuş): onaylama, partiyi baştan kur.
             if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Seçilen sayı ($n) parti hedefini ($partiHedef) aştı; silmeden durdum.")
@@ -509,6 +582,15 @@ class Motor(
         }
         val onay = adaylar.lastOrNull() ?: if (hepsi.size > eylemOnceSayi) hepsi.last() else null
         if (onay != null) {
+            // Onaylamadan hemen önce sayıyı yeniden oku: seçim ekrana geç yansırsa sayaç (ya da pencerenin
+            // sorusundaki sayı) sayılandan büyük olabilir. Öyleyse onaylama, partiyi baştan kur.
+            val simdi = listOfNotNull(e.eylemSayisi(tur), e.onaySorusuSayisi()).maxOrNull()
+            if (simdi != null && simdi > sonSayi) {
+                if (++asimDenemesi >= 3) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresindeki sayı ($simdi) seçilenden ($sonSayi) büyük; silmeden durdum.")
+                faz = Faz.BASLA
+                val iptal = e.bul(Etiketler.IPTAL).lastOrNull()
+                return if (iptal != null) dokun(e, iptal, u(400)) else Adim.Geri(u(400))
+            }
             faz = Faz.SILINIYOR
             bekleme = 0
             return dokun(e, onay, u(400))
@@ -533,7 +615,7 @@ class Motor(
             hataAdimi = true
             val ok = e.tamamButonu
             val b = uyum.dinlenmeMs(5_000L * hataSayac)
-            return if (ok != null) dokun(e, ok, b) else Adim.Bekle(b)
+            return tamamVeBekle(e, ok, b)
         }
         val b = e.eylemButonu(tur)
         // Instagram 459: silmeden sonra seçim modu açık kalabilir; düğme yazısında sayı yok, seçim boşalınca pasifleşir.
@@ -549,10 +631,139 @@ class Motor(
         hataSayac = 0
         asimDenemesi = 0
         faz = Faz.BASLA
-        if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+        if (kalan() <= 0) {
+            // Günlük sınır doldu, ama son partinin ardından gelen bir engel uyarısı da görülmeli (24 saat
+            // beklemesi ancak öyle başlar): kısa süre yalnızca okuyarak izle; sonra basla GUNLUK_SINIR ile durur.
+            return uzunBekle(SON_IZLEME_MS, hata = false)
+        }
         val ara = if (partiSayisi % hiz.molaHerParti == 0) hiz.molaMs else hiz.partiArasi(rastgele)
-        dinlenmeAdimi = true
-        return Adim.Bekle(uyum.dinlenmeMs(ara))
+        return uzunBekle(uyum.dinlenmeMs(ara), hata = false)
+    }
+
+    // ---- "Tümünü temizle" ekranları (Son aramalar) ----
+
+    private var temizleAsama = 0
+    /** "Tümünü temizle" öncesi sayılan kayıtlar (satır yazılarıyla). */
+    /** "Tümünü temizle" öncesi sayım: bulunan kayıt, son okunan ekranın satırları, art arda değişmeyen okuma. */
+    private var sayimToplam = 0
+    private var sayimOnceki: List<String>? = null
+    private var sayimAyni = 0
+    private var sayimBitti = false
+
+    private fun satirAnahtari(o: UiDugum): String =
+        o.hepsi().mapNotNull { (it.metin ?: it.aciklama)?.trim()?.takeIf { t -> t.isNotEmpty() } }.joinToString("|")
+            .ifEmpty { "b:${o.sinir.anahtar()}" }
+
+    private fun sayimDur(neden: String): Adim.Dur =
+        dur(DurmaNedeni.ARAYUZ_TANINMADI, "$neden Kayıtları kesin sayamadığım için \"${tur.trEylem}\" düğmesine basmadım.")
+
+    /**
+     * Liste sonuna kadar yalnızca okuyarak kaydırılır ve kayıtlar sayılır. Kaydırılabilir görünmese de
+     * kaydırılır (uygulama gerekirse parmakla kaydırır). Ekran art arda iki kez değişmeden okununca listenin
+     * sonuna varılmış sayılır. Ardışık ekranlar örtüşen satırlarıyla birleştirilir; satırlar birbirinden
+     * ayırt edilemiyorsa ya da örtüşme tek türlü bulunamıyorsa durulur. Bitince null döner.
+     */
+    private fun sayimAdimi(e: EkranAnalizi): Adim? {
+        val ekran = e.ogeler().map { satirAnahtari(it) }
+        if (ekran.any { it.startsWith("b:") } || ekran.toSet().size != ekran.size)
+            return sayimDur("Listedeki satırlar birbirinden ayırt edilemiyor.")
+        val onceki = sayimOnceki
+        when {
+            onceki == null -> sayimToplam = ekran.size
+            ekran == onceki -> sayimAyni++
+            else -> {
+                sayimAyni = 0
+                val ortak = (1..minOf(onceki.size, ekran.size)).filter { k -> onceki.takeLast(k) == ekran.take(k) }
+                if (ortak.size != 1) return sayimDur("Kaydırınca liste kesintisiz okunamadı.")
+                sayimToplam += ekran.size - ortak.single()
+            }
+        }
+        sayimOnceki = ekran
+        if (sayimToplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
+            "Listede en az $sayimToplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
+        if (sayimAyni >= 2) { sayimBitti = true; return null }
+        val l = e.liste ?: return sayimDur("Liste bulunamadı, sonuna kadar kaydırılamadı.")
+        if (kaydirma >= KAYDIRMA_SINIRI) return sayimDur("Liste $KAYDIRMA_SINIRI kaydırmada bitmedi (en az $sayimToplam kayıt).")
+        kaydirma++
+        return Adim.Kaydir(l.no, l.sinir, u(KAYDIRMA_SONRASI))
+    }
+
+    /**
+     * Seçim yok: tek "Tümünü temizle" düğmesine basılır, aynı yazılı onay düğmesi görülünce onaylanır,
+     * liste boşalınca biter. Denemede yalnızca düğme aranır, hiçbir şeye dokunulmaz.
+     */
+    private fun temizle(e: EkranAnalizi): Adim {
+        if (e.hataVar) return dur(DurmaNedeni.HATA_TEKRAR)
+        when (temizleAsama) {
+            0 -> {
+                if (!ilkKontrol) {
+                    if (e.turTahmini() != tur) return dur(DurmaNedeni.YANLIS_EKRAN)
+                    ilkKontrol = true
+                }
+                val ogeSayisi = e.ogeler().size
+                val b = e.eylemButonu(tur)
+                if (b == null) {
+                    if (ogeSayisi == 0) return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur)) else dur(DurmaNedeni.LISTE_BOS)
+                    bekleme++
+                    if (bekleme < 6) return Adim.Bekle(u(300), tazeOku = bekleme >= 2)
+                    rapor = rapor.copy(ekrandakiOge = ogeSayisi)
+                    return if (deneme) dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+                    else dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi bulunamadı.")
+                }
+                rapor = rapor.copy(ekrandakiOge = ogeSayisi, eylemButonuBulundu = true, eylemEtkin = e.eylemEtkin(b))
+                if (deneme) return dur(DurmaNedeni.DENEME_TAMAM, rapor.ozet(tur))
+                if (!e.eylemEtkin(b)) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "\"${tur.trEylem}\" düğmesi pasif.")
+                if (kalan() <= 0) return dur(DurmaNedeni.GUNLUK_SINIR)
+                ekranDenetle(e)?.let { return it }
+                // "Tümünü temizle" ekrandakileri değil listenin hepsini siler: önce liste sonuna kadar
+                // kaydırılıp (yalnızca okuyarak) kayıtlar sayılır; günlük sınıra sığmıyorsa hiç başlanmaz.
+                // Sayım kesin değilse düğmeye hiç basılmaz.
+                if (!sayimBitti) sayimAdimi(e)?.let { return it }
+                val toplam = maxOf(sayimToplam, ogeSayisi, 1)
+                if (toplam > kalan()) return dur(DurmaNedeni.GUNLUK_SINIR,
+                    "Listede $toplam kayıt var, bugün ${kalan()} kaldı. \"${tur.trEylem}\" hepsini birden siler; bu yüzden başlamadım.")
+                sonSayi = toplam
+                eylemSinir = b.sinir
+                eylemHedefSinir = e.tiklanabilirAta(b).sinir
+                eylemOnceSayi = e.eylemButonlari(tur).size
+                temizleAsama = 1
+                bekleme = 0
+                // Ana akıştaki gibi: silmeyi başlatabilecek dokunuştan önce say.
+                silinen += sonSayi
+                partiSilindi(sonSayi)
+                return dokun(e, b, u(300))
+            }
+            1 -> {
+                yabanciEkran(e)?.let { return yanlisEkran(it) }
+                val es = eylemSinir
+                val hs = eylemHedefSinir
+                val hepsi = e.eylemButonlari(tur)
+                val onay = hepsi.filter { c ->
+                    (es == null || !c.sinir.icerir(es.ortaX, es.ortaY)) && (hs == null || !hs.icerir(c.sinir.ortaX, c.sinir.ortaY))
+                }.lastOrNull() ?: if (hepsi.size > eylemOnceSayi) hepsi.last() else null
+                if (onay != null) {
+                    temizleAsama = 2
+                    bekleme = 0
+                    return dokun(e, onay, u(400))
+                }
+                if (e.ogeler().isEmpty()) {
+                    temizleAsama = 2
+                    return Adim.Bekle(u(200))
+                }
+                bekleme++
+                if (bekleme >= 16) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Onay penceresi bulunamadı.")
+                return Adim.Bekle(u(200), tazeOku = bekleme >= 3)
+            }
+            else -> {
+                if (e.ogeler().isNotEmpty() && e.eylemButonu(tur) != null) {
+                    bekleme++
+                    if (bekleme >= 20) return dur(DurmaNedeni.ARAYUZ_TANINMADI, "Liste temizlenmedi.")
+                    return Adim.Bekle(u(250), tazeOku = bekleme >= 3)
+                }
+                partiSayisi++
+                return dur(DurmaNedeni.LISTE_BOS)
+            }
+        }
     }
 
     companion object {
@@ -568,6 +779,10 @@ class Motor(
         const val KAYDIRMA_SONRASI = 120L
         /** Bir partide en fazla bu kadar kaydırılır. */
         const val KAYDIRMA_SINIRI = 80
+        /** Günlük sınırı dolduran partiden sonra engel uyarısı için yalnızca okuyarak izlenen süre. */
+        const val SON_IZLEME_MS = 5_000L
+        /** Uzun beklemeler bu kadarlık parçalara bölünür; aralarda ekran yalnızca okunur. */
+        const val BEKLEME_PARCASI = 1_000L
         /** Silmenin bitmesi bu kadar okumadan (~3 sn) uzun sürerse Instagram yavaş sayılır. */
         const val YAVAS_SILME = 12
     }

@@ -85,12 +85,16 @@ class SinirTest {
         val ig = SahteInstagram(toplam = 600, silmeGecikmesi = 3, kacanHer = 9)
         val m = Motor(Tur.BEGENI, deneme = false, hiz = h, gunlukKalan = h.gunlukSinir, partiBoyutu = 10, rastgele = Random(7))
         val dinlenmeler = ArrayList<Long>()
+        // Dinlenme 1 sn'lik okuma parçalarına bölünür (27 Aralık); art arda parçalar tek dinlenme sayılır.
+        var suren = 0L
         while (true) {
             val a = m.adim(ig.goruntu())
             if (a is Adim.Dur) { assertEquals(DurmaNedeni.GUNLUK_SINIR, a.neden, a.ayrinti); break }
-            if (m.sonAsama == Asama.DINLENME) dinlenmeler += a.sonraBekle
+            if (m.sonAsama == Asama.DINLENME) suren += a.sonraBekle else if (suren > 0) { dinlenmeler += suren; suren = 0 }
             ig.uygula(a)
         }
+        // Son partiden sonraki kısa bekleme dinlenme değil, engel için yalnızca okuyarak izlemedir (27 Aralık).
+        assertTrue(suren in 1..Motor.SON_IZLEME_MS, "son partiden sonra yalnızca kısa izleme: $suren")
         assertEquals(h.gunlukSinir / 10 - 1, dinlenmeler.size, "son partiden sonra sınırda durulur, dinlenilmez")
         assertTrue(dinlenmeler.all { it >= h.partiArasiMinMs }, "dinlenme ayardan kısa: ${dinlenmeler.min()}")
         val molalar = dinlenmeler.count { it >= h.molaMs }

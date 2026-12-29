@@ -86,6 +86,32 @@ class DenetimTest {
         }
     }
 
+    @Test
+    fun `tumunu temizle gunluk sinirdan uzun listeyi silmez`() {
+        val s = SahteAramalar(adet = 500)
+        var kayit = 0
+        val m = Motor(Tur.ARAMA, deneme = false, hiz = hizli, gunlukKalan = 5, rastgele = Random(4)) { kayit += it }
+        var d: Adim.Dur? = null
+        for (i in 0 until 5_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+        assertEquals(DurmaNedeni.GUNLUK_SINIR, d?.neden, d?.ayrinti)
+        assertEquals(500, s.adet, "sınırdan uzun liste temizlenmemeli")
+        assertEquals(0, kayit)
+    }
+
+    @Test
+    fun `tumunu temizle sinira sigan listeyi tam sayar`() {
+        for (adet in listOf(4, 12, 30, 97)) {
+            val s = SahteAramalar(adet = adet)
+            var kayit = 0
+            val m = Motor(Tur.ARAMA, deneme = false, hiz = hizli, gunlukKalan = 100, rastgele = Random(5)) { kayit += it }
+            var d: Adim.Dur? = null
+            for (i in 0 until 5_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+            assertEquals(DurmaNedeni.LISTE_BOS, d?.neden, "$adet: ${d?.ayrinti}")
+            assertEquals(0, s.adet)
+            assertEquals(adet, kayit, "$adet aramanın hepsi sayılmalı")
+        }
+    }
+
     /** Denetim rutini (26 Aralık akşam): ekran türü yalnızca ilk partide denetleniyordu. */
     @Test
     fun `partiler arasinda baska ekrana gecilirse hicbir seye dokunmadan durur`() {
@@ -124,5 +150,19 @@ class DenetimTest {
             assertTrue(Tani.maskele(y) != y, "açık kaldı: $y")
         }
         for (y in listOf("Beğenmekten Vazgeç (3)", "Unlike (12)", "Sil (100)")) assertEquals(y, Tani.maskele(y))
+    }
+
+    @Test
+    fun `tumunu temizle baska ekranda dokunmaz`() {
+        val s = SahteAramalar(adet = 9)
+        val m = Motor(Tur.ARAMA, deneme = false, hiz = hizli, gunlukKalan = 100, rastgele = Random(10))
+        // İlk okumada ekran doğrulanır; sonra başlık gider (başka ekrana geçilmiş gibi).
+        m.adim(s.goruntu())
+        s.baslikYerine = "Gönderiler"
+        var d: Adim.Dur? = null
+        for (i in 0 until 5_000) { val a = m.adim(s.goruntu()); if (a is Adim.Dur) { d = a; break }; s.uygula(a) }
+        assertEquals(DurmaNedeni.YANLIS_EKRAN, d?.neden, d?.ayrinti)
+        assertEquals(9, s.adet)
+        assertEquals(0, s.dokunus)
     }
 }
