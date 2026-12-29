@@ -18,7 +18,11 @@ class SahteGezinme(var ekran: String = "ana", val ingilizce: Boolean = false) {
 
     /** Her ekran: başlık + (yazı, gidilen ekran) listesi. */
     private val agac: Map<String, Pair<String?, List<Pair<String, String>>>> get() = mapOf(
-        "ana" to (null to listOf(t("Ana sayfa", "Home") to "ana", t("Profil", "Profile") to "profil")),
+        // Alt çubukta Reels sekmesi (Reels akışı) var: Git'in hedefi değildir.
+        "ana" to (null to listOf(t("Ana sayfa", "Home") to "ana", "Reels" to "reelsakis", t("Profil", "Profile") to "profil")),
+        // Profil sekmeleri (Gönderiler, Reels, Etiketler) Hareketlerin ekranları değildir.
+        "profilgonderi" to ("kullanici.adi" to emptyList()),
+        "reelsakis" to ("Reels" to emptyList()),
         "profil" to ("kullanici.adi" to listOf(t("Seçenekler", "Options") to "menu", t("Profili düzenle", "Edit profile") to "duzenle")),
         "menu" to (t("Ayarlar ve hareketler", "Settings and activity") to listOf(
             t("Kaydedilenler", "Saved") to "kaydedilenler", t("Hareketlerin", "Your activity") to "hareketlerin", t("Bildirimler", "Notifications") to "bildirim")),
@@ -57,6 +61,11 @@ class SahteGezinme(var ekran: String = "ana", val ingilizce: Boolean = false) {
             "profil" -> {
                 cocuklar += UiDugum(no++.also { roller[it] = "menu" }, "android.widget.ImageView", aciklama = ogeler[0].first, tiklanabilir = true, sinir = Dikdortgen(950, 80, 1060, 180))
                 cocuklar += UiDugum(no++.also { roller[it] = "duzenle" }, "android.widget.Button", metin = ogeler[1].first, tiklanabilir = true, sinir = Dikdortgen(40, 600, 520, 700))
+                // Profil sekmeleri, ekranın üst kısmında.
+                listOf(t("Gönderiler", "Posts"), "Reels", t("Etiketler", "Tags")).forEachIndexed { i, y ->
+                    val x = 40 + i * 340
+                    cocuklar += UiDugum(no++.also { roller[it] = "profilgonderi" }, "android.widget.FrameLayout", aciklama = y, tiklanabilir = true, sinir = Dikdortgen(x, 450, x + 320, 540))
+                }
             }
             else -> {
                 val satirlar = ogeler.mapIndexed { i, (y, g) ->
@@ -140,5 +149,26 @@ class GezginTest {
     @Test
     fun `takip edilenlere gezinme desteklenmez`() {
         assertEquals(DurmaNedeni.YOL_BULUNAMADI, (Gezgin(EkranTuru.TAKIP).adim(SahteGezinme("ana").goruntu()) as Adim.Dur).neden)
+    }
+
+    @Test
+    fun `alt cubuktaki reels sekmesine ve profil sekmelerine basmaz`() {
+        for (en in listOf(false, true)) for (hedef in listOf(EkranTuru.REELS, EkranTuru.GONDERILER, EkranTuru.ETIKETLER)) {
+            val s = SahteGezinme("ana", en)
+            val d = git(s, hedef)
+            assertEquals(DurmaNedeni.HEDEFTE, d.neden, "$hedef en=$en: ${d.ayrinti} (${s.basilanlar})")
+            assertTrue("reelsakis" !in s.basilanlar && "profilgonderi" !in s.basilanlar, "$hedef en=$en: ${s.basilanlar}")
+            assertEquals(hedefler.getValue(hedef), s.ekran)
+        }
+    }
+
+    @Test
+    fun `reels akisi ve profil sayfasi hedef sayilmaz`() {
+        for (hedef in listOf(EkranTuru.REELS, EkranTuru.GONDERILER, EkranTuru.ETIKETLER)) {
+            for (ekran in listOf("reelsakis", "profil")) {
+                val d = Gezgin(hedef).adim(SahteGezinme(ekran).goruntu())
+                assertTrue(!(d is Adim.Dur && d.neden == DurmaNedeni.HEDEFTE), "$hedef @ $ekran: $d")
+            }
+        }
     }
 }
