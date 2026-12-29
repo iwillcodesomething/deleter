@@ -21,6 +21,7 @@ import deleter.motor.DurmaKarari
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
 import deleter.motor.Gezgin
+import deleter.motor.Hatirlatma
 import deleter.motor.Motor
 import deleter.motor.PencereBekcisi
 import deleter.motor.PencereBilgisi
@@ -689,6 +690,11 @@ class TemizlikServisi : AccessibilityService() {
         if (m != null && (m.secilen > 0 || m.silinen > 0)) kayit.tiklama = m.tiklamaModu
         var i = kayit.ilerleme()
         i = i.durdu(d.neden, System.currentTimeMillis())
+        if (kayit.hatirlat && m != null && !m.deneme) {
+            Hatirlatma.zaman(d.neden, System.currentTimeMillis(), i.sonEngel)?.let { z ->
+                HatirlatmaAlici.kur(this, z, Hatirlatma.metin(d.neden))
+            }
+        }
         kayit.yaz(i.copy(sonDurum = metin))
         if (m != null && m.deneme) kayit.sonDeneme = metin
         motor = null

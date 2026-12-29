@@ -1,5 +1,11 @@
 # Durum
 
+## 2026-12-22 — V3 Sağlamlık (dal `claude/v3-saglamlik`)
+- **Silme sonrası doğrulama:** onaydan önce seçilenler (ekranda tek açıklamalı olanlar) not alınır; silmeden sonra yarısından fazlası listede durursa kısa süre beklenir, yine duruyorsa parti sayılmadan durulur ("Silme doğrulanamadı").
+- **İzinli hatırlatma:** kullanıcı açarsa, işlem engelinden 24 saat sonra ya da günlük sınır dolunca ertesi sabah 09:00'da bildirim. Deleter kendiliğinden silmeye başlamaz.
+- **Regresyon seti:** `motor/src/test/resources/tani/beklenen.txt`; her gerçek tanı dökümünün beklenen ekran türü. Yeni döküm eklenip satırı yazılmazsa test düşer.
+- 72 test geçiyor (4 yeni).
+
 ## 2026-12-22 — V2.3 Ekranlara kendiliğinden gitme (dal `claude/v2-3-gezinme`)
 - Git'in dokunuşları da üstteki pencere denetiminden geçer (28 Aralık): Instagram'ın üstünde başka bir uygulama ya da okunamayan bir pencere varsa dokunulmaz, kısa süre yeniden okunur, sürerse durulur; bekletilen adım ancak ekran değişmediyse uygulanır. Git sırasında işlem engeli görülürse 24 saat beklemesi başlar ve Sil o süre kapalı kalır. Git hangi nedenle durursa dursun, o anda ekranda engel uyarısı varsa da bekleme başlar.
 - Git son basamağa (ör. Gönderiler, Reels, Beğeniler) yalnız yolun bir önceki ekranında basar (29 Aralık): alt çubuktaki Reels sekmesine ve profildeki Gönderiler/Reels/Etiketler sekmelerine basmaz. Seçimli hedeflerde yalnız başlık yetmez; son basamağa önceki ekrandan basılmış ya da ekranda Seç düğmesi olmalı. Reels akışı (Seç düğmesi yok) ne Git'in hedefi ne de arşiv türü sayılır. Tür tahmini yalnız ekranın üst kısmındaki başlığa bakar; alt çubuktaki Reels Beğeniler/Yorumlar tahminini bozmaz. Varsayım: Instagram 459'da alt çubuk ve profil sekmelerinin gerçek açıklamaları telefonda görülmedi.

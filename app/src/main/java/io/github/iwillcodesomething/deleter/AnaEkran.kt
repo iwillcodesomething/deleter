@@ -165,6 +165,22 @@ class AnaEkran : Activity() {
             }
         })
 
+        kok.addView(baslik("Hatırlatma"))
+        kok.addView(yazi("İşlem engelinden 24 saat sonra ya da günlük sınır dolunca ertesi sabah \"devam edebilirsin\" bildirimi. Deleter kendiliğinden hiçbir şey silmez; devam etmek için Instagram'da panelden başlatırsın."))
+        kok.addView(CheckBox(this).apply {
+            text = "Devam zamanı gelince hatırlat"
+            isChecked = kayit.hatirlat
+            setOnCheckedChangeListener { _, acik ->
+                kayit.hatirlat = acik
+                if (!acik) HatirlatmaAlici.iptal(this@AnaEkran)
+                if (acik && android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+                }
+            }
+        })
+
         kok.addView(baslik("İlerleme"))
         ilerlemeYazi = yazi("")
         kok.addView(ilerlemeYazi)
