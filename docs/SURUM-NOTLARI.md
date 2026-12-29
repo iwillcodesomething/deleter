@@ -1,3 +1,12 @@
+# Deleter 1.1.1
+
+Yalnızca tanı paketinin maskelemesi değişti. Silme motoru, ekran türleri ve beğeni/yorum silme 1.1.0 ile aynı.
+
+- Tanı paketi V2'nin tanıyacağı düğme yazılarını artık gizlemiyor: Arşivle, Kaldır, Kaydedilenlerden kaldır, Tümünü temizle, Tüm gönderiler, Takiptesin, Takip et, Takipten çık ve menü adları (Yanıtlar, Fotoğraflar ve videolar...). 1.1.0 bunları gizlediği için paket V2 için eksik kalıyordu.
+- Bilinmeyen bir menü adı yalnızca bütün kelimeleri kapalı bir arayüz sözlüğündeyse (TR + EN) açık kalır. Kişi adı olarak da kullanılan kelimeler (Can, Deniz, Su...) sözlükte yok.
+- Gizlilik düzeltmesi (1.1.0'da da vardı): bir ekran başlığıyla aynı yazılan kullanıcı adları ("reels", "following", "son.aramalar") 1.1.0'ın paketinde açık kalabiliyordu. Artık @, _, # içeren, harfleri arasında nokta olan ya da tek kelime ve küçük harfle başlayan yazılar her zaman gizli.
+- Kullanıcı adları, isimler, yorumlar, arama satırları ve uzun numaralar gizli kalıyor; Son aramalar ve Takip edilenler ekranları için ayrı testler eklendi.
+
 # Deleter 1.1.0
 
 1.0.0'ın üstüne **Tanı paketi**: Instagram ekranlarını hiçbir şeye dokunmadan kaydedip tek dosyada paylaşma. Yeni silme türü yok; beğeni ve yorum silme 1.0.0 ile aynı.
