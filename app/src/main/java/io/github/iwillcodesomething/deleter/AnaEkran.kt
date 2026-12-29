@@ -16,6 +16,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import deleter.motor.EkranTuru
 import deleter.motor.HizAyari
 
 /** Kurulum adımları, hız ayarı ve ilerleme sayaçları. Asıl iş Instagram'ın üstündeki panelden yapılır. */
@@ -115,6 +116,24 @@ class AnaEkran : Activity() {
             partiGrubu.addView(r)
         }
         kok.addView(partiGrubu)
+
+        kok.addView(baslik("Git"))
+        kok.addView(yazi("Paneldeki \"Git\" düğmesi, Instagram'ın herhangi bir ekranından aşağıdaki ekrana kendiliğinden gider (Profil > ☰ > Hareketlerin > ...). Yalnızca menülere dokunur, hiçbir şey silmez. Takip edilenler elle açılır."))
+        val hedefler = listOf(
+            EkranTuru.BEGENILER, EkranTuru.YORUMLAR, EkranTuru.HIKAYE_YANITLARI, EkranTuru.DEGERLENDIRMELER,
+            EkranTuru.CIKARTMA_YANITLARI, EkranTuru.ETIKETLER, EkranTuru.SON_ARAMALAR, EkranTuru.GONDERILER,
+            EkranTuru.REELS, EkranTuru.KAYDEDILENLER,
+        )
+        val hedefGrubu = RadioGroup(this)
+        for ((i, h) in hedefler.withIndex()) {
+            hedefGrubu.addView(RadioButton(this).apply {
+                id = 3000 + i
+                text = h.ad
+                isChecked = kayit.hedef == h
+                setOnClickListener { kayit.hedef = h }
+            })
+        }
+        kok.addView(hedefGrubu)
 
         kok.addView(baslik("Deneysel türler"))
         kok.addView(yazi("Hikâye yanıtları, değerlendirmeler, etiketler, çıkartma yanıtları, son aramalar, kaydedilenler ve takip edilenler ekranları telefonda henüz doğrulanmadı. Takipten çıkma hesaplar arasında bekler ve kendi düşük günlük sınırı vardır. Bu ekranlarda Dene her zaman çalışır ve hiçbir şey silmez. Sil yalnızca aşağıdaki kutu açıksa çalışır."))

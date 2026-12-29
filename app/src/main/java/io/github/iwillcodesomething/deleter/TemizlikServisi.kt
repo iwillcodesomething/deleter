@@ -13,12 +13,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import deleter.motor.Adim
+import deleter.motor.AdimKapisi
 import deleter.motor.Asama
 import deleter.motor.BekleyenAdim
 import deleter.motor.Dikdortgen
 import deleter.motor.DurmaKarari
 import deleter.motor.DurmaNedeni
 import deleter.motor.EkranAnalizi
+import deleter.motor.Gezgin
 import deleter.motor.Motor
 import deleter.motor.PencereBekcisi
 import deleter.motor.PencereBilgisi
@@ -290,7 +292,65 @@ class TemizlikServisi : AccessibilityService() {
 
     fun durdur(neden: DurmaNedeni = DurmaNedeni.KULLANICI) {
         if (!calisiyor) return
+        if (gezgin != null) {
+            gezginBitir(Adim.Dur(neden))
+            return
+        }
         bitir(Adim.Dur(neden))
+    }
+
+    // ---- V2.3: hedef ekrana kendiliğinden gitme ----
+
+    private var gezgin: Gezgin? = null
+    /** Git'in dokunuşları da üstteki pencerelere bakılarak yapılır (belirsizlikte dokunulmaz). */
+    private var gezginKapisi = AdimKapisi(INSTAGRAM, "")
+
+    /** Ayarlardaki hedef ekrana gider; yalnızca gezinme yazılarına dokunur, hiçbir şey silmez. */
+    fun git() {
+        if (calisiyor) return
+        val g = Gezgin(kayit.hedef)
+        if (!g.destekleniyor) {
+            mesaj("${kayit.hedef.ad} ekranına kendiliğinden gidilemiyor; elle aç.")
+            return
+        }
+        calismaNo++
+        gezgin = g
+        gezginKapisi = AdimKapisi(INSTAGRAM, packageName)
+        calisiyor = true
+        mesaj("${kayit.hedef.ad} ekranına gidiyorum. Durdurmak için kırmızı düğmeye bas.")
+        panel.yenile()
+        ana.postDelayed(dongu, 150)
+    }
+
+    private fun gezginAdimi(g: Gezgin) {
+        val kok = goruntu(true)
+        if (kok == null) {
+            gezginBitir(Adim.Dur(DurmaNedeni.EKRANDAN_CIKILDI))
+            return
+        }
+        val a = gezginKapisi.adim(kok, pencereBilgileri()) { g.adim(EkranAnalizi(kok, panel.bolge())) }
+        when (a) {
+            is Adim.Dur -> gezginBitir(a)
+            else -> {
+                uygula(a)
+                ana.postDelayed(dongu, a.sonraBekle.coerceAtLeast(150))
+            }
+        }
+    }
+
+    private fun gezginBitir(d0: Adim.Dur) {
+        // Durma anında ekranda işlem engeli varsa neden ENGEL olur (bkz. bitir).
+        val d = DurmaKarari.son(d0, durmaEkrani())
+        gezgin = null
+        calisiyor = false
+        ana.removeCallbacks(dongu)
+        // Git sırasında işlem engeli görülürse de 24 saat beklemesi başlar (Sil o süre kapalı).
+        if (d.neden == DurmaNedeni.ENGEL) kayit.yaz(kayit.ilerleme().durdu(d.neden, System.currentTimeMillis()))
+        mesaj(buildString {
+            append(d.neden.mesaj)
+            if (d.ayrinti.isNotBlank()) append('\n').append(d.ayrinti)
+        })
+        panel.yenile()
     }
 
     /** Motorun son adımı ekranın baştan okunmasını istedi mi. */
@@ -304,6 +364,10 @@ class TemizlikServisi : AccessibilityService() {
     private var bekci = PencereBekcisi(INSTAGRAM, "")
 
     private fun adimAt() {
+        gezgin?.let {
+            if (calisiyor) gezginAdimi(it)
+            return
+        }
         val m = motor ?: return
         if (!calisiyor) return
         val basla = System.currentTimeMillis()
@@ -624,7 +688,7 @@ class TemizlikServisi : AccessibilityService() {
         // Kareler tıklamayla seçilmiyorsa bir dahaki sefer doğrudan parmakla başla.
         if (m != null && (m.secilen > 0 || m.silinen > 0)) kayit.tiklama = m.tiklamaModu
         var i = kayit.ilerleme()
-        if (d.neden == DurmaNedeni.ENGEL) i = i.copy(sonEngel = System.currentTimeMillis())
+        i = i.durdu(d.neden, System.currentTimeMillis())
         kayit.yaz(i.copy(sonDurum = metin))
         if (m != null && m.deneme) kayit.sonDeneme = metin
         motor = null

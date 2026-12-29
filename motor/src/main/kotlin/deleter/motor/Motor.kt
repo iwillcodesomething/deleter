@@ -39,6 +39,8 @@ enum class DurmaNedeni(val mesaj: String) {
     ARAYUZ_TANINMADI("Instagram ekranını tanıyamadım. \"Tanı\" ile rapor gönderirsen düzeltirim."),
     EKRANDAN_CIKILDI("Instagram ekranından çıkıldı. Durdum."),
     KULLANICI("Durduruldu."),
+    HEDEFTE("Hedef ekran açık. Şimdi Dene'ye basabilirsin."),
+    YOL_BULUNAMADI("Ekrana kendiliğinden gidemedim. Elle açabilirsin."),
     KALICI_KAPALI("Gönderileri kalıcı silme kapalı. Önce arşivle; kalıcı silmek için Deleter'da ayrıca onay vermen gerekir."),
 }
 
